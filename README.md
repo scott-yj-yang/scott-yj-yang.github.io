@@ -27,18 +27,29 @@ pnpm check        # type-check Astro files
 
 ## Design
 
-One typeface (Inter), one accent colour, thin rules instead of cards. The colours are
-tokens at the top of `src/styles/global.css`, with dark-mode values beside them; pages
-use them through utilities such as `text-muted`, `text-faint`, `border-rule` and
-`text-accent`. Shared pieces are in `src/components/`: `Section` (a labelled section),
+One typeface (Inter), with LXGW WenKai for the Chinese name only. The colours come from
+the masthead photo (alpenglow on a granite cliff): near-black text, a deep granite blue
+for headings and links, and alpenglow orange for highlights only (`glow` for marks and
+rules, `glow-ink` for small orange text). They are tokens at the top of
+`src/styles/global.css`, with dark-mode values beside them; pages use them through
+utilities such as `text-muted`, `text-faint`, `border-rule`, `text-accent` and
+`text-glow-ink`. Shared pieces are in `src/components/`: `Section` (a labelled section),
 `PubItem`, `TalkEntry`, `NewsItem`, `LinkList`, `Tags`, `Prose` (long-form text), `Clip` (a looping
 video that plays only while on screen) and `Figure` (an image with a caption, for MDX pages).
 `LoopDiagram`, `LoopStep` and `LoopLegend` draw the three-step sensorimotor-loop diagram on the
 MIMIC-MJX page; the drawing is SVG that takes its colours from the same tokens.
 
-The home page portrait is a button: pressing it slides a trans flag out from behind its
-upper-right corner, and pressing again tucks it back. Its styles are the `.portrait-*`
-rules in `global.css`; the click handler is at the end of `src/pages/index.astro`.
+The home page opens with a full-width masthead: the photo, with the name set in its sky
+and each Chinese character centred under its pinyin syllable (`site.nameParts` in
+`src/data/site.ts`). The portrait stands on the masthead's lower edge, half above it and
+half below. The styles are
+the `.masthead-*`, `.name-syllable` and `.intro-*` rules in `global.css`. Both photos are
+prepared from the originals by `scripts/prepare-photos.mjs`, which also strips their
+metadata.
+
+The portrait is a button: pressing it slides a trans flag out from behind its upper-right
+corner, and pressing again tucks it back. Its styles are the `.portrait-*` rules in
+`global.css`; the click handler is at the end of `src/pages/index.astro`.
 
 ## Sync publications
 

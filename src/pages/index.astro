@@ -1,6 +1,6 @@
 ---
 import { getCollection, render } from "astro:content";
-import { Image } from "astro:assets";
+import { Image, Picture } from "astro:assets";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import Section from "@/components/Section.astro";
 import PubItem from "@/components/PubItem.astro";
@@ -10,23 +10,38 @@ import Clip from "@/components/Clip.astro";
 import LinkList from "@/components/LinkList.astro";
 import { site } from "@/data/site";
 import { comparePapers } from "@/lib/papers";
-import heroImage from "@/assets/scott-hero.jpg";
+// Both prepared from the originals by scripts/prepare-photos.mjs.
+import mastheadImage from "@/assets/header/alpenglow.jpg";
+import portraitImage from "@/assets/portrait/portrait.jpg";
 
 const selectedPapers = (await getCollection("papers", ({ data }) => !data.draft && data.selected))
   .sort(comparePapers);
 const hasCoFirst = selectedPapers.some((p) => p.data.authors.some((a) => a.isCoFirst));
 
-// The project shown, with its clip, under the introduction.
-const featured = (await getCollection("research-code", ({ data }) => !data.draft && data.featured))
-  .sort((a, b) => a.data.order - b.data.order)[0];
-const featuredLinks = featured
-  ? [
-      { label: "Overview", href: `/research/${featured.id}` },
-      featured.data.arxiv && { label: "Paper", href: featured.data.arxiv },
-      { label: "Code", href: featured.data.repo },
-      featured.data.demo && { label: "Live demo", href: featured.data.demo },
-    ].filter((l): l is { label: string; href: string } => Boolean(l))
-  : [];
+// Virtual neuroscience: the lab's simulation tools. The featured one supplies
+// the section's headline, text and clip; each tool then gets a row of links.
+const tools = (await getCollection("research-code", ({ data }) => !data.draft && data.org === "Talmo Lab"))
+  .sort((a, b) => a.data.order - b.data.order);
+const featured = tools.find((t) => t.data.featured) ?? tools[0];
+const papers = await getCollection("papers");
+const venueFor = (id: string) => {
+  const paper = papers.find((p) => p.id === id)?.data;
+  return paper ? [paper.venue, paper.note].filter(Boolean).join(", ") : undefined;
+};
+const linksFor = (tool: (typeof tools)[number]) =>
+  [
+    { label: "Overview", href: `/research/${tool.id}` },
+    tool.data.arxiv && { label: "Paper", href: tool.data.arxiv },
+    { label: "Code", href: tool.data.repo },
+    tool.data.demo && { label: "Live demo", href: tool.data.demo },
+  ].filter((l): l is { label: string; href: string } => Boolean(l));
+
+// How a virtual animal is made, after the MIMIC-MJX pipeline.
+const steps = [
+  { title: "Record", text: "Markerless 3D motion capture of real animals, moving freely." },
+  { title: "Embody", text: "STAC-MJX fits a biomechanical body model to that motion, on the GPU." },
+  { title: "Emulate", text: "track-mjx trains a neural network to drive the body through physics, imitating the animal." },
+];
 
 // The three most recent talks and posters.
 const recentTalks = (await getCollection("talks", ({ data }) => !data.draft))
@@ -37,22 +52,58 @@ const recentNews = (await getCollection("news"))
   .sort((a, b) => b.data.date.getTime() - a.data.date.getTime())
   .slice(0, 5);
 
-const interests = ["neuroAI", "motor control", "biomechanics", "deep RL", "virtual rodents"];
+// The Chinese name is set in LXGW WenKai (OFL), which Google Fonts cuts down to
+// just the characters it uses: a few KB.
+if (site.nameParts.map((p) => p.text).join("") !== site.name) {
+  throw new Error("site.nameParts must join up to site.name");
+}
+const zhGlyphs = site.nameParts.map((p) => p.hanzi ?? "").join("");
+const zhFontHref = `https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC&text=${encodeURIComponent(zhGlyphs)}&display=swap`;
 ---
-<BaseLayout>
-  <!-- About -->
+<BaseLayout masthead>
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href={zhFontHref} />
+  </Fragment>
+
   <!--
-    Three pieces: portrait, text, profile links. On a phone they stack in that
-    order. From 640 px the text takes the left column, and the portrait sits on
-    the right with the links under it.
+    Masthead: the alpenglow photo, with the name set in its sky. Styles are the
+    .masthead-* rules in global.css.
   -->
-  <section class="grid items-start gap-x-12 gap-y-6 sm:grid-cols-[minmax(0,1fr)_15rem] sm:grid-rows-[auto_1fr]">
-    <!--
-      The portrait is a button: press it and a trans flag slides out from behind
-      its upper-right corner; press again and it tucks back in. Styles are in
-      global.css (.portrait-*), the click handler is at the end of this file.
-    -->
-    <div class="relative justify-self-start sm:col-start-2 sm:row-start-1 sm:justify-self-center">
+  <section class="masthead" slot="masthead" aria-labelledby="name">
+    <div class="masthead-inner on-photo">
+      <!-- Each syllable carries its character (data-zh), drawn underneath it by CSS. -->
+      <h1 id="name" class="masthead-name">
+        {site.nameParts.map((part) =>
+          part.hanzi ? <span class="name-syllable" data-zh={part.hanzi}>{part.text}</span> : part.text,
+        )}
+      </h1>
+      <p class="sr-only" lang="zh-Hans">{site.nameZh}</p>
+    </div>
+    <div class="masthead-photo">
+      <Picture
+        src={mastheadImage}
+        formats={["avif", "webp"]}
+        widths={[640, 960, 1280, 1920, 2560, 3200]}
+        sizes="(max-width: 767px) 51rem, 100vw"
+        quality={72}
+        alt="Alpenglow on the rim of a granite cliff under a pale blue sky, snow in its cracks and pines at its foot."
+        loading="eager"
+        fetchpriority="high"
+        class="masthead-img"
+      />
+    </div>
+  </section>
+
+  <!--
+    Intro: the portrait stands on the foot of the photo, its upper half
+    dissolving into it; beside it, what I work on (.intro-* rules). The portrait is a button:
+    press it and a trans flag slides out from behind its upper-right corner
+    (.portrait-* rules; the click handler is at the end of this file).
+  -->
+  <section class="intro" aria-label="About">
+    <div class="intro-photo">
       <button
         type="button"
         class="portrait-button"
@@ -60,35 +111,24 @@ const interests = ["neuroAI", "motor control", "biomechanics", "deep RL", "virtu
         aria-pressed="false"
         aria-label={`Portrait of ${site.name}. Press to show the trans pride flag.`}
       >
-        <Image
-          src={heroImage}
-          alt=""
-          width={416}
-          height={416}
-          quality={90}
-          loading="eager"
-          class="aspect-square w-40 rounded-lg object-cover sm:w-52"
-        />
+        <Image src={portraitImage} alt="" widths={[352, 704, 1056, 1400]} sizes="(min-width: 1100px) 400px, (min-width: 768px) 304px, 352px" loading="eager" />
       </button>
       <span class="portrait-flag" aria-hidden="true"><span class="portrait-flag-wave">🏳️‍⚧️</span></span>
     </div>
 
-    <div class="min-w-0 sm:col-start-1 sm:row-span-2 sm:row-start-1">
-      <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">{site.name}</h1>
-      <p class="mt-2 text-sm text-faint">a.k.a. Rheya · they/them</p>
-      <p class="mt-4 text-muted">PhD student · Neurosciences · UC San Diego</p>
-      <p class="mt-5 leading-relaxed">
-        I'm a Neurosciences PhD student at UC San Diego, working in
-        <a href="https://talmolab.org" class="link" target="_blank" rel="noopener noreferrer">Talmo Pereira's lab</a>
-        at the Salk Institute. I build neuromechanical simulation tools that let
-        virtual animals learn naturalistic behavior, bridging deep reinforcement
-        learning, biomechanics, and motor neuroscience.
+    <div class="intro-text min-w-0">
+      <p class="intro-statement">
+        I build <em>virtual animals</em> to study how the brain controls the body.
       </p>
-      <p class="mt-4 text-sm text-faint">{interests.join(" · ")}</p>
-    </div>
-
-    <div class="sm:col-start-2 sm:row-start-2 sm:text-center">
-      <ul class="flex flex-wrap gap-x-4 gap-y-1.5 text-sm sm:justify-center">
+      <p class="intro-lede">
+        Each one is a model brain driving a biomechanical body through simulated
+        physics, trained to move like a real rat, fly or mouse, so that every
+        signal in the sensorimotor loop can be observed. I'm a Neurosciences PhD
+        student at UC San Diego, in
+        <a href="https://talmolab.org" class="link" target="_blank" rel="noopener noreferrer">Talmo Pereira's lab</a>
+        at the Salk Institute.
+      </p>
+      <ul class="mt-5 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
         {site.links.map((link) => (
           <li>
             <a href={link.href} class="link" target="_blank" rel="noopener noreferrer">{link.label}</a>
@@ -96,54 +136,54 @@ const interests = ["neuroAI", "motor control", "biomechanics", "deep RL", "virtu
         ))}
         <li><a href="/cv" class="link">CV</a></li>
       </ul>
-      <p class="mt-3 text-sm text-muted sm:text-xs">{site.email}</p>
+      <p class="mt-2 text-sm text-faint">{site.email}</p>
     </div>
   </section>
 
   <!--
-    Featured project: the project's name and headline lead, text on the left and
-    the render on the right (stacked on a phone, text first). The clip comes
-    after, once the reader knows what it shows.
+    Virtual neuroscience: what a virtual animal is (the featured project's
+    headline and text), the clip that shows one, how one is made (three steps),
+    then the tools, each with its links.
   -->
   {featured && (
-    <Section title="Featured project" href={`/research/${featured.id}`} linkLabel="Project overview" class="mt-16">
-      <div class="grid items-start gap-x-12 gap-y-6 pt-6 sm:grid-cols-2">
-        <div class="min-w-0">
-          {featured.data.headline ? (
-            <>
-              <a href={`/research/${featured.id}`} class="link text-sm font-medium">{featured.data.title}</a>
-              <h3 class="mt-2 text-2xl font-semibold leading-tight tracking-tight text-ink">
-                {featured.data.headline}
-              </h3>
-            </>
-          ) : (
-            <h3 class="text-2xl font-semibold leading-tight tracking-tight text-ink">
-              <a href={`/research/${featured.id}`} class="hover:text-accent">{featured.data.title}</a>
-            </h3>
-          )}
-          <p class="mt-3 text-[0.9375rem] leading-relaxed text-muted">
-            {featured.data.lede ?? featured.data.blurb}
-          </p>
-          <LinkList links={featuredLinks} class="mt-4" />
-        </div>
-        {featured.data.cover && (
-          <figure>
-            <a href={`/research/${featured.id}`} class="block">
-              <Image
-                src={featured.data.cover}
-                alt={featured.data.coverAlt ?? ""}
-                widths={[360, 720]}
-                sizes="(min-width: 640px) 340px, 100vw"
-                class="w-full rounded-lg"
-              />
-            </a>
-            {featured.data.coverCaption && (
-              <figcaption class="mt-2.5 text-sm leading-relaxed text-faint">{featured.data.coverCaption}</figcaption>
-            )}
-          </figure>
-        )}
+    <Section id="virtual-neuroscience" title="Virtual neuroscience" href={`/research/${featured.id}`} linkLabel="Read the overview" class="mt-20">
+      <div class="pt-6">
+        <h2 class="lead-heading max-w-2xl text-accent">
+          {featured.data.headline ?? featured.data.title}
+        </h2>
+        <p class="mt-3 max-w-2xl leading-relaxed text-muted">
+          {featured.data.lede ?? featured.data.blurb}
+        </p>
       </div>
-      {featured.data.clip && <Clip {...featured.data.clip} class="mt-10" />}
+
+      {featured.data.clip && <Clip {...featured.data.clip} class="mt-8" />}
+
+      <ol class="mt-8 grid gap-x-8 gap-y-5 sm:grid-cols-3">
+        {steps.map((step, i) => (
+          <li class="border-t-2 border-accent pt-3">
+            <p class="text-sm font-semibold tabular-nums text-glow-ink">0{i + 1}</p>
+            <h3 class="mt-1 font-semibold text-ink">{step.title}</h3>
+            <p class="mt-1 text-sm leading-relaxed text-muted">{step.text}</p>
+          </li>
+        ))}
+      </ol>
+      <p class="mt-5 max-w-2xl text-sm leading-relaxed text-muted">
+        The result is a virtual animal in which every signal can be observed, open
+        to experiments that are out of reach in a freely moving one.
+      </p>
+
+      <ul class="mt-10 grid gap-x-8 gap-y-6 border-t border-rule pt-6 sm:grid-cols-2">
+        {tools.map((tool) => (
+          <li class="min-w-0">
+            <h3 class="font-semibold text-ink">
+              <a href={`/research/${tool.id}`} class="hover:text-accent">{tool.data.title}</a>
+            </h3>
+            {venueFor(tool.id) && <p class="mt-0.5 text-sm text-faint">{venueFor(tool.id)}</p>}
+            <p class="mt-1.5 text-sm leading-relaxed text-muted">{tool.data.blurb}</p>
+            <LinkList links={linksFor(tool)} class="mt-2" />
+          </li>
+        ))}
+      </ul>
     </Section>
   )}
 

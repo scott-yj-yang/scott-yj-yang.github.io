@@ -5,35 +5,50 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
-  Design tokens: one typeface, one accent, hairline rules.
+  Design tokens, taken from the masthead photo (src/assets/header/alpenglow.jpg):
+  alpenglow on a granite cliff under a pale blue sky.
 
-  Light values live in @theme and .dark overrides them below, so a utility such
-  as text-muted or border-rule follows the theme without a dark: variant.
-  Text colours all clear 4.5:1 on their background in both themes.
+    ink     near-black, from the pines at the foot of the cliff (body text)
+    accent  deep blue, from the shadowed granite (headings' links, links)
+    glow    orange, from the alpenglow on the ridge (highlights only)
+    sky     pale blue, from the sky (quiet fills)
+
+  glow is for marks, rules and large type; small orange text uses glow-ink,
+  which clears 4.5:1. Light values live in @theme and .dark overrides them, so
+  a utility such as text-muted follows the theme without a dark: variant.
+  Text colours all clear 4.5:1 on their background in both themes. Blue links
+  sit close to the ink in lightness, so they also carry a faint underline.
 */
 @theme static {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  /* The Chinese name under the English one. */
+  --font-zh: "LXGW WenKai TC", "Kaiti SC", "STKaiti", "KaiTi", serif;
 
-  --color-paper: #ffffff;
-  --color-ink: #18181b;
-  --color-muted: #52525b;
-  --color-faint: #71717a;
-  --color-rule: #e4e4e7;
+  --color-paper: #fcfcfd;
+  --color-ink: #121820;
+  --color-muted: #4a5266;
+  --color-faint: #687083;
+  --color-rule: #e1e4eb;
+  --color-sky: #e8eefb;
 
-  --color-accent: #6d28d9;
-  --color-accent-light: #c4b5fd;
-  --color-accent-dark: #5b21b6;
+  --color-accent: #24305c;
+  --color-accent-dark: #1a2346;
+  --color-glow: #ec5a2f;
+  --color-glow-ink: #b8401c;
 }
 
 .dark {
-  --color-paper: #111113;
-  --color-ink: #ededf0;
-  --color-muted: #adadb6;
-  --color-faint: #8f8f99;
-  --color-rule: #2b2b30;
+  --color-paper: #0c1119;
+  --color-ink: #e8ecf4;
+  --color-muted: #a7afbf;
+  --color-faint: #8790a2;
+  --color-rule: #222a38;
+  --color-sky: #141c2b;
 
-  --color-accent: #a78bfa;
-  --color-accent-dark: #c4b5fd;
+  --color-accent: #a9bcf0;
+  --color-accent-dark: #c8d5f7;
+  --color-glow: #ff6a3d;
+  --color-glow-ink: #ff8a63;
 }
 
 @layer base {
@@ -59,13 +74,13 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-glow);
     outline-offset: 3px;
     border-radius: 2px;
   }
 
   ::selection {
-    background-color: color-mix(in srgb, var(--color-accent) 20%, transparent);
+    background-color: color-mix(in srgb, var(--color-glow) 24%, transparent);
   }
 }
 
@@ -78,8 +93,11 @@
     letter-spacing: -0.02em;
   }
 
-  /* Small uppercase label that opens a section. */
+  /* Small uppercase label that opens a section, after a short orange tick. */
   .section-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
     font-size: 0.75rem;
     line-height: 1rem;
     font-weight: 600;
@@ -87,17 +105,29 @@
     text-transform: uppercase;
     color: var(--color-faint);
   }
+  .section-label::before {
+    content: "";
+    width: 1rem;
+    height: 2px;
+    background: var(--color-glow);
+  }
 
-  /* The only link style outside running prose: accent text, underline on hover. */
+  /*
+    The only link style outside running prose: deep blue text with a faint
+    underline that turns orange on hover, like the light on the ridge. The
+    underline is what tells a link from the near-black text around it.
+  */
   .link {
     color: var(--color-accent);
     text-decoration-line: underline;
-    text-decoration-color: transparent;
+    text-decoration-color: color-mix(in srgb, var(--color-accent) 28%, transparent);
+    text-decoration-thickness: 1px;
     text-underline-offset: 3px;
   }
 
   .link:hover {
-    text-decoration-color: currentColor;
+    text-decoration-color: var(--color-glow);
+    text-decoration-thickness: 2px;
   }
 }
 
@@ -119,7 +149,7 @@
   position: relative;
   z-index: 1;
   display: block;
-  border-radius: 0.5rem;
+  border-radius: 0.75rem;
   cursor: pointer;
   transition: transform 150ms ease;
 }
@@ -127,7 +157,7 @@
   transform: scale(0.985);
 }
 .portrait-button:focus-visible {
-  border-radius: 0.5rem;
+  border-radius: 0.75rem;
 }
 
 .portrait-flag {
@@ -170,7 +200,7 @@
   position: relative;
   overflow: hidden;
   border-radius: 0.5rem;
-  background: #0d0c11;
+  background: #0c0e12;
 }
 .clip > video {
   display: block;
@@ -208,4 +238,198 @@
 }
 .clip-toggle[data-state="playing"] .clip-icon-pause {
   display: block;
+}
+
+/*
+  Home page type: few sizes.
+
+    --size-name   the English name, in Avenir Next
+    --size-zh     the Chinese characters under it
+    --size-lead   the headline, a section's lead heading
+    1rem          running text
+    0.875rem      links, the email address
+*/
+:root {
+  --size-name: clamp(2.5rem, 5vw, 3.75rem);
+  --size-zh: clamp(2rem, 3.4vw, 2.75rem);
+  --size-lead: clamp(1.5rem, 2.4vw, 1.875rem);
+}
+
+/*
+  Home page masthead: the alpenglow photo, with the name set in its sky.
+
+  The sky stays light in both themes, so .on-photo pins dark text colours for
+  whatever sits on it (the masthead text, and the header on the home page).
+  A soft veil of sky colour behind the name keeps it legible. The photo keeps
+  a clean lower edge; the portrait stands on it (see .intro). Only the name
+  goes on the photo: the ridge climbs from the left, and longer
+  text would run into it. On a phone the crop moves to the photo's left edge,
+  where the sky runs deepest.
+*/
+.on-photo {
+  --color-ink: #121820;
+  --color-muted: #2e3a5f;
+  --color-faint: #3c4766;
+  --color-accent: #24305c;
+  --color-rule: transparent;
+}
+
+.masthead {
+  --masthead-sky: #c3cdeb;
+  position: relative;
+  height: 36rem;
+  overflow: hidden;
+  /* The sky's colour, while the photo loads. */
+  background: var(--masthead-sky);
+}
+.masthead-photo {
+  position: absolute;
+  inset: 0;
+}
+.masthead-photo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(ellipse 80% 45% at 20% 24%, color-mix(in srgb, var(--masthead-sky) 55%, transparent), transparent 75%);
+}
+.masthead-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 6% 0%;
+}
+.masthead-inner {
+  position: relative;
+  z-index: 2;
+  max-width: 76rem;
+  margin-inline: auto;
+  padding: 7.25rem 1.5rem 0;
+}
+
+/*
+  The name is in Avenir Next (Demi Bold), which Apple devices have built in.
+  It is not ours to serve as a web font, so elsewhere the name falls back to
+  Inter.
+*/
+.masthead-name {
+  font-family: "Avenir Next", "Avenir", var(--font-sans);
+  font-size: var(--size-name);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--color-accent);
+}
+
+/*
+  The Chinese name, set under the English one: each pinyin syllable of the
+  name is an inline block (.name-syllable) that carries its character in
+  data-zh, drawn centred under it. The blocks' bottom padding makes room for
+  the characters, line by line, so they stay under their syllables even when
+  the name wraps on a phone. The characters are decoration to screen readers
+  (the empty alt text after the slash); a visually hidden line reads the name.
+*/
+.name-syllable {
+  position: relative;
+  display: inline-block;
+  padding-bottom: calc(var(--size-zh) * 1.4);
+}
+.name-syllable::after {
+  content: attr(data-zh);
+  content: attr(data-zh) / "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-zh);
+  font-size: var(--size-zh);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--color-ink);
+}
+
+@media (min-width: 640px) {
+  .masthead-inner { padding-top: 6.5rem; }
+}
+@media (min-width: 768px) {
+  .masthead { height: clamp(32rem, 68vh, 46rem); }
+  .masthead-photo::before {
+    background: radial-gradient(ellipse 55% 55% at 14% 30%, color-mix(in srgb, var(--masthead-sky) 55%, transparent), transparent 72%);
+  }
+  .masthead-img { object-position: 50% 28%; }
+}
+
+/*
+  Intro under the masthead: the portrait stands on the photo's lower edge,
+  half above it and half below. Beside it, the headline
+  and a few lines on the work. The margins below put the portrait's middle on
+  the masthead's edge: half the portrait's height, plus main's top padding.
+*/
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem 2.5rem;
+}
+.intro-photo {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 20rem);
+  margin-top: -13rem;
+}
+.intro-photo .portrait-button {
+  width: 100%;
+  border-radius: 0;
+}
+.intro-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+.intro-statement {
+  font-size: var(--size-lead);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--color-accent);
+  text-wrap: balance;
+}
+.intro-statement em {
+  font-style: normal;
+  color: var(--color-glow-ink);
+}
+.intro-lede {
+  margin-top: 1rem;
+  line-height: 1.65;
+  color: var(--color-muted);
+  text-wrap: pretty;
+}
+@media (min-width: 640px) {
+  .intro-photo { margin-top: -14rem; }
+}
+@media (min-width: 768px) {
+  .intro {
+    grid-template-columns: 19rem minmax(0, 1fr);
+    align-items: start;
+  }
+  .intro-photo { width: 100%; margin-top: -13.5rem; }
+  .intro-text { padding-top: 1rem; }
+}
+@media (min-width: 1100px) {
+  /* Wider than the column below it, so the portrait can grow. */
+  .intro {
+    margin-inline: -4rem;
+    grid-template-columns: 25rem minmax(0, 1fr);
+  }
+  .intro-photo { margin-top: -16.5rem; }
+}
+
+/* A section's lead heading. */
+.lead-heading {
+  font-size: var(--size-lead);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
 }

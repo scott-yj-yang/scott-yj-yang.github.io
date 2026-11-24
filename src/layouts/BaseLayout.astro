@@ -10,9 +10,11 @@ interface Props {
   /** Short page name ("Research"). The site name is appended; omit on the home page. */
   title?: string;
   description?: string;
+  /** The page opens with a full-width masthead (slot "masthead"); the header lies over it. */
+  masthead?: boolean;
 }
 
-const { title, description = site.description } = Astro.props;
+const { title, description = site.description, masthead = false } = Astro.props;
 const fullTitle = title ? `${title} — ${site.name}` : site.name;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
@@ -47,6 +49,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         }
       })();
     </script>
+    <slot name="head" />
   </head>
   <body class="min-h-screen bg-paper font-sans text-ink antialiased">
     <a
@@ -55,7 +58,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     >
       Skip to content
     </a>
-    <Header />
+    <Header overlay={masthead} />
+    <slot name="masthead" />
     <main id="main" class="mx-auto max-w-3xl px-6 py-12 sm:py-16">
       <slot />
     </main>

@@ -2,6 +2,12 @@
 import ThemeToggle from "./ThemeToggle.astro";
 import { site, demos } from "@/data/site";
 
+interface Props {
+  /** Lay the header over the home page photo: no bar, dark text on the sky. */
+  overlay?: boolean;
+}
+const { overlay = false } = Astro.props;
+
 const path = Astro.url.pathname;
 const under = (href: string) => path === href || path.startsWith(`${href}/`);
 // The course demos are listed on Side Projects, wherever their own address sits.
@@ -12,8 +18,19 @@ const isCurrent = (href: string) => (onDemo ? href === "/projects" : under(href)
   One row from 640 px: name, menu, theme switch. Below that the menu drops to a
   second row, so every destination stays visible without a hamburger.
 -->
-<header class="border-b border-rule bg-paper/90 backdrop-blur sm:sticky sm:top-0 sm:z-50">
-  <div class="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 py-3">
+<header
+  class:list={[
+    overlay
+      ? "on-photo absolute inset-x-0 top-0 z-50"
+      : "border-b border-rule bg-paper/90 backdrop-blur sm:sticky sm:top-0 sm:z-50",
+  ]}
+>
+  <div
+    class:list={[
+      "mx-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6",
+      overlay ? "max-w-[76rem] py-5" : "max-w-3xl py-3",
+    ]}
+  >
     <a href="/" class="text-[0.9375rem] font-semibold tracking-tight text-ink">
       {site.shortName}
     </a>

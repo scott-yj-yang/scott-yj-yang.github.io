@@ -5,7 +5,7 @@
  *   2. behavior as a feedforward process   brain -> body -> world, read out at each end
  *   3. behavior as a sensorimotor loop     the same, with proprioception and feedback
  *
- * Three kinds of arrow: input (grey), inside the loop (ink) and readout (accent).
+ * Three kinds of arrow: input (grey), inside the loop (ink) and readout (orange).
  * Colours come from the site's tokens, so the drawing follows light and dark mode.
  */
 interface Props {
@@ -141,12 +141,12 @@ const id = (name: string) => `loop-${name}-${step}`;
     stroke-linecap: round;
   }
   .arrow.internal { stroke: var(--color-ink); }
-  .arrow.readout { stroke: var(--color-accent); }
+  .arrow.readout { stroke: var(--color-glow); }
   .arrow.input { stroke: var(--color-faint); }
   .label.internal { fill: var(--color-ink); }
-  .label.readout { fill: var(--color-accent); }
+  .label.readout { fill: var(--color-glow-ink); }
   .label.input { fill: var(--color-muted); }
   .head-internal { fill: var(--color-ink); }
-  .head-readout { fill: var(--color-accent); }
+  .head-readout { fill: var(--color-glow); }
   .head-input { fill: var(--color-faint); }
 </style>
