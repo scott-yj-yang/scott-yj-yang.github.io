@@ -355,7 +355,7 @@
   filter: blur(22px);
   opacity: 0;
 }
-/* The photo's caption shows only once it fills the screen, as a gallery plate. */
+/* The photo's caption shows only once it fills the screen, on the way into the wall. */
 .masthead-caption {
   display: none;
 }
@@ -445,7 +445,7 @@
     Up, then the hinge (the .hinge spacer's range, --hinge): the page slides
       down to reveal more of the pinned photo, which settles to fill the
       screen; the name and the menu fade out, the caption fades in. It is now
-      the gallery's first plate.
+      on its way into the wall.
 
   The pull and hinge spacers are in the gallery, not around the elements they
   move, so body.has-masthead lifts their timelines to page scope
@@ -469,6 +469,12 @@
   inset: 0 0 auto;
   height: 100lvh;
   z-index: -1;
+  /* Decoration only: it never takes a click meant for the page or a tile. */
+  pointer-events: none;
+}
+/* On its way into the wall the photo drops its caption. */
+.masthead-photo.is-flying .masthead-caption {
+  display: none;
 }
 /*
   What the photo dissolves into on the way down: the page's own sky tint, so
@@ -547,8 +553,8 @@
   animation-timeline: --landing, --landing;
   animation-range: exit 0% exit 100%, exit 0% exit 100%;
 }
-/* (Doubled class: it is also a .plate-caption, whose own animation must not win.) */
-.sda .masthead-caption.plate-caption {
+/* (Doubled class, to outrank the plain .photo-caption.) */
+.sda .masthead-caption.photo-caption {
   animation: masthead-caption linear both;
   animation-timeline: --hinge;
   animation-range: exit 0% exit 100%;
@@ -560,12 +566,6 @@
     masthead-name linear both;
   animation-timeline: --pull, --hinge;
   animation-range: exit 0% exit 100%, exit 0% exit 100%;
-}
-/* The header is pinned (see the banner), so it does not ride the pull; it only fades. */
-.sda .landing > header {
-  animation: masthead-name linear both;
-  animation-timeline: --hinge;
-  animation-range: exit 0% exit 100%;
 }
 .sda .sheet {
   animation: page-hold linear both;
@@ -643,14 +643,15 @@
   Photography: above the landing on screen, last in the page's source (so
   screen readers and search engines meet the name and the research first).
   The body is a flex column and the gallery takes the first place in it; the
-  gallery itself runs bottom to top, so its source order (pull, hinge, plates,
-  end card) reads upward from the landing.
+  gallery itself runs bottom to top, so its source order (pull, hinge, wall)
+  reads upward from the landing.
 
-  Without motion, each photograph is simply a screen-high figure. With
-  motion, each plate is a stretch of scrolling (170% of the screen) whose
-  photograph is pinned behind the page; going up, it fades in over the one
-  before across the plate's lower edge (its exit range, read in reverse),
-  holds, and drifts a little larger.
+  The wall: square tiles three across, in the manner of an Instagram profile.
+  The reader arrives from below, so its rows stack upward (flex-wrap:
+  wrap-reverse): the first photograph at the bottom left, the rest rightward,
+  then up, and the wall's header on top. With motion, the full-screen photo
+  shrinks into the first tile as the wall comes down (index.astro); until it
+  lands, that tile waits hidden (.is-waiting).
 */
 .has-masthead {
   display: flex;
@@ -660,46 +661,106 @@
   order: -1;
   display: flex;
   flex-direction: column-reverse;
-  background: #0c1119;
-}
-.motion .gallery {
-  background: none;
 }
 
-.plate-layer {
-  position: relative;
-  height: 100svh;
-  margin: 0;
-  overflow: hidden;
-  background: #0c1119;
+/*
+  At least a screen tall, its tiles at the foot (nearest the reader arriving
+  from below), so there is always room for the photo to land in its tile.
+*/
+.wall-section {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 100svh;
+  padding-block: clamp(40px, 7vw, 88px) clamp(24px, 4vw, 48px);
+  background: var(--color-paper);
 }
-.plate-backdrop,
-.plate-img {
-  position: absolute;
-  inset: 0;
+.wall-wrap {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: clamp(24px, 3vw, 36px);
+  width: min(100% - 2 * var(--gutter), 60rem);
+  margin-inline: auto;
+}
+.wall {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  gap: 4px;
+}
+.wall > li {
+  width: calc((100% - 8px) / 3);
+}
+.tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  background: var(--color-sunk);
+  cursor: zoom-in;
+}
+.tile-img {
   width: 100%;
   height: 100%;
-}
-/* Behind a photo that does not fill the screen, a dimmed, blurred copy of it. */
-.plate-backdrop {
   object-fit: cover;
-  filter: blur(32px) brightness(0.6);
-  scale: 1.15;
+  transition: transform 400ms cubic-bezier(0.2, 0.7, 0.2, 1), filter 250ms ease;
 }
-.plate-img {
-  object-fit: contain;
+.tile:hover .tile-img {
+  transform: scale(1.03);
+  filter: brightness(0.85);
 }
-/* A photo fills the screen when its shape matches; otherwise it sits whole on its backdrop. */
-@media (orientation: landscape) {
-  .plate--wide .plate-img { object-fit: cover; }
+.tile-cap {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 28px 12px 10px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.55));
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-align: left;
+  color: #fff;
+  opacity: 0;
+  transition: opacity 200ms ease;
 }
-@media (orientation: portrait) {
-  .plate--upright .plate-img { object-fit: cover; }
+.tile:hover .tile-cap,
+.tile:focus-visible .tile-cap {
+  opacity: 1;
 }
-.plate-caption {
+.tile.is-waiting {
+  visibility: hidden;
+}
+.wall-head {
+  display: grid;
+  gap: 8px;
+}
+.wall-head .more {
+  margin-top: 4px;
+}
+/* On a phone the wall runs edge to edge, as Instagram's does. */
+@media (max-width: 639px) {
+  .wall-wrap {
+    width: 100%;
+  }
+  .wall {
+    gap: 2px;
+  }
+  .wall > li {
+    width: calc((100% - 4px) / 3);
+  }
+  .tile {
+    border-radius: 0;
+  }
+  .wall-head {
+    padding-inline: var(--gutter);
+  }
+}
+
+/* The photo's caption, once it fills the screen (on the masthead photo). */
+.photo-caption {
   position: absolute;
   left: 1.5rem;
-  /* Clear of the rail at the right edge. */
   right: 3rem;
   bottom: 1.25rem;
   z-index: 1;
@@ -709,90 +770,105 @@
   text-shadow: 0 1px 12px rgb(0 0 0 / 0.6);
 }
 
-
-.motion .plate {
-  height: 170lvh;
-  view-timeline: --plate block;
+/*
+  The story behind a photograph: a dialog, the photo large on the left (on
+  top on a phone), and beside it where and when, the title and the story.
+  A photograph with no story yet says so quietly.
+*/
+html:has(.story[open]) {
+  overflow: hidden;
 }
-.motion .plate-layer {
-  position: fixed;
-  inset: 0 0 auto;
-  height: 100lvh;
-  z-index: -1;
+.story {
+  width: min(1180px, 94vw);
+  height: min(86vh, 820px);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 14px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: 0 32px 80px rgb(0 0 0 / 0.35);
 }
-/* A photograph loads once the reader is near it (index.astro adds .is-near). */
-.motion .plate:not(.is-near) .plate-layer {
+.dark .story {
+  box-shadow: 0 0 0 1px var(--color-rule-strong), 0 32px 80px rgb(0 0 0 / 0.5);
+}
+.story::backdrop {
+  background: rgb(8 11 16 / 0.78);
+  backdrop-filter: blur(4px);
+}
+.story[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.story-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 10px 20px;
+  border-bottom: 1px solid var(--color-rule);
+}
+.story-count {
+  margin-right: auto;
+  color: var(--color-muted);
+}
+.story-bar .icon-btn svg {
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.story-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+.story-item[hidden] {
   display: none;
 }
-.sda .plate-layer {
-  animation: plate-fade linear both;
-  animation-timeline: --plate;
-  animation-range: exit 0% exit 100%;
-}
-.sda .plate-img {
-  animation: plate-drift linear both;
-  animation-timeline: --plate;
-  animation-range: cover 0% cover 100%;
-}
-.sda .plate-caption {
-  animation: plate-caption linear both;
-  animation-timeline: --plate;
-  animation-range: exit 0% exit 100%;
-}
-@keyframes plate-fade {
-  0%, 25% { opacity: 1; }
-  75%, 100% { opacity: 0; visibility: hidden; }
-}
-@keyframes plate-drift {
-  from { scale: 1; }
-  to { scale: 1.06; }
-}
-@keyframes plate-caption {
-  0%, 15% { opacity: 1; }
-  45%, 100% { opacity: 0; }
-}
-
-/* The top of the gallery: its title and an index of the photographs. */
-.gallery-end {
-  display: grid;
-  place-items: center;
-  min-height: 100svh;
-  padding: 6rem 1.5rem;
+.story-photo {
+  position: relative;
+  min-height: 0;
   background: #0c1119;
-  color: #e8ecf4;
 }
-.gallery-end-inner {
-  width: min(100%, 30rem);
+.story-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
-.gallery-end .section-label {
-  color: #8790a2;
-}
-.gallery-index {
-  margin-top: 1.5rem;
-  border-top: 1px solid #222a38;
-}
-.gallery-index a {
+.story-text {
   display: grid;
-  grid-template-columns: 2.5rem 1fr auto;
-  gap: 1rem;
-  align-items: baseline;
-  padding: 0.875rem 0;
-  border-bottom: 1px solid #222a38;
-  text-decoration: none;
+  align-content: start;
+  gap: 10px;
+  overflow-y: auto;
+  padding: clamp(20px, 3vw, 36px);
 }
-.gallery-index a:hover { color: #ff8a63; }
-.gallery-index-number,
-.gallery-index-meta {
-  font-size: 0.875rem;
-  color: #8790a2;
+.story-body {
+  margin-top: 6px;
+  line-height: 1.65;
 }
-.gallery-back {
-  display: inline-block;
-  margin-top: 2rem;
-  font-size: 0.875rem;
-  color: #a9bcf0;
+.story-body p + p {
+  margin-top: 1em;
 }
-.gallery-back:hover { color: #ff8a63; }
+.story-body:not(:has(*))::before {
+  content: "The story behind this photograph is still to be written.";
+  font-style: italic;
+  color: var(--color-faint);
+}
+@media (max-width: 759px) {
+  .story {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .story-item {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 55%) auto;
+  }
+}
 
 /*
   The rail: a table of contents down the right edge that is also a map of the
@@ -808,7 +884,7 @@
   fills.
 */
 .rail {
-  --rail-h: min(56vh, 30rem);
+  --rail-h: min(72vh, 38rem);
   position: fixed;
   top: 50%;
   right: 0.5rem;
@@ -906,25 +982,56 @@
   opacity: 1;
   translate: 0 0;
 }
+/*
+  The thumb is the page's scrollbar (the browser's own is hidden on this page):
+  as long as the screen's share of the page (--thumb-h, set by index.astro),
+  and draggable. A wider, invisible hit area makes it easy to catch.
+*/
 .rail-thumb {
   position: absolute;
   top: 0;
   left: 50%;
-  width: 3px;
-  height: 1.25rem;
-  margin-left: -1.5px;
+  z-index: 1;
+  width: 4px;
+  height: var(--thumb-h, 1.25rem);
+  margin-left: -2px;
   border-radius: 9999px;
   background: var(--color-glow);
-  translate: 0 calc(var(--progress, 0) * var(--rail-h) - 50%);
-  pointer-events: none;
+  translate: 0 calc(var(--progress, 0) * (var(--rail-h) - var(--thumb-h, 1.25rem)));
+  cursor: grab;
+  touch-action: none;
+  transition: width 150ms ease, margin-left 150ms ease;
+}
+.rail-thumb::before {
+  content: "";
+  position: absolute;
+  inset: -4px -10px;
+}
+.rail-thumb:hover,
+.rail.is-dragging .rail-thumb {
+  width: 6px;
+  margin-left: -3px;
+}
+.rail.is-dragging .rail-thumb {
+  cursor: grabbing;
+}
+.rail-track {
+  cursor: pointer;
 }
 .sda .rail-thumb {
   animation: rail-thumb linear both;
   animation-timeline: scroll(root block);
 }
 @keyframes rail-thumb {
-  from { translate: 0 -50%; }
-  to { translate: 0 calc(var(--rail-h) - 50%); }
+  from { translate: 0 0; }
+  to { translate: 0 calc(var(--rail-h) - var(--thumb-h, 1.25rem)); }
+}
+/* The rail stands in for the browser's scrollbar on this page. */
+html.js:has(.has-masthead) {
+  scrollbar-width: none;
+}
+html.js:has(.has-masthead)::-webkit-scrollbar {
+  display: none;
 }
 
 /* The pull segment, between the top of the pull and Home. */
@@ -1008,7 +1115,7 @@
 }
 /* On a phone, the rail is slimmer and the invitation shorter. */
 @media (max-width: 639px) {
-  .rail { right: 0.25rem; --rail-h: min(46vh, 22rem); }
+  .rail { right: 0.25rem; --rail-h: min(60vh, 26rem); }
   .rail-track { width: 1rem; }
   /* No room beside the rail for words; the drifting light invites on its own. */
   .rail-cue { display: none; }
@@ -1998,5 +2105,35 @@
 @keyframes cue-fill {
   from { scale: 1 1; }
   to { scale: 0 1; }
+}
+
+/*
+  Photography mode (html.photo-mode, set by index.astro past the pull): the
+  menu tucks up out of the way, like the macOS Dock set to hide. Bringing the
+  pointer to the top edge of the screen brings it back, on a frosted ground
+  (the photographs behind it may be dark), and it tucks away again when the
+  pointer leaves. Keyboard focus brings it back too. The hot strip at the top
+  is the header's own ::after, so reaching it is hovering the header.
+*/
+.motion .site-head--overlay {
+  transition:
+    translate 350ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    background-color 250ms ease,
+    box-shadow 250ms ease;
+}
+.photo-mode .site-head--overlay {
+  translate: 0 -100%;
+}
+.photo-mode .site-head--overlay::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 14px;
+}
+.photo-mode .site-head--overlay:is(:hover, :focus-within) {
+  translate: 0 0;
+  background: rgb(252 252 253 / 0.9);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 28px -18px rgb(18 24 32 / 0.45);
 }
 

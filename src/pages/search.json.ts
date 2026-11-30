@@ -10,7 +10,7 @@ type Doc = { type: string; title: string; detail?: string; url: string; text?: s
 
 export const GET: APIRoute = async () => {
   const docs: Doc[] = [
-    { type: "Page", title: "Home", url: "/", detail: "Virtual neuroscience: building virtual animals" },
+    { type: "Page", title: "Home", url: "/", detail: "Virtual neuroscience: digital twins of animals" },
     { type: "Page", title: "Research", url: "/research", detail: "Publications, software, talks and posters" },
     { type: "Page", title: "Photography", url: "/#photography", detail: "Photographs, above the landing" },
     { type: "Page", title: "Side Projects", url: "/projects", detail: "Tools, apps and interactive course demos" },
@@ -64,7 +64,7 @@ export const GET: APIRoute = async () => {
       type: "Photo",
       title: p.title,
       detail: [p.place, p.date.getUTCFullYear()].filter(Boolean).join(", "),
-      url: p.masthead ? "/#photography" : `/#photo-${photo.id}`,
+      url: "/#photography-wall",
       text: p.alt,
     });
   }

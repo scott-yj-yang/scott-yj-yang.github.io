@@ -103,3 +103,18 @@ These are the techniques worth borrowing, and the ones the masthead already uses
   `timeline-scope` as well as view timelines; where either is missing, the script fallback runs
   everything except the pull's friction (the page then moves normally through the pull).
 
+### Later the same day
+
+- **A wall, not a stack of plates.** Past the hinge the full-screen photo shrinks into the first
+  tile of a three-column square grid, like a profile wall, with the title, count and places above
+  it. The grid fills from the bottom up in the photos' `order` (the reader arrives from below), so
+  the masthead photo's tile is the bottom-left one, nearest the hinge. The script maps the photo "cover" into a box easing from the screen to the tile
+  over about half a screen of scrolling (less if the wall is short), then hands over to the tile.
+- **Stories.** Each tile opens a dialog: the photograph, where and when, the title, and the body
+  of its entry (a placeholder line until one is written). Previous/next buttons and arrow keys.
+- **The menu tucks away in photography mode,** like the macOS Dock set to hide; the pointer at the
+  top edge, or keyboard focus, brings it back on a frosted ground.
+- **Spring-back.** A reader who stops partway through the pull is eased back to the landing.
+- **The rail is the scrollbar.** The native scrollbar is hidden on the home page; the rail's
+  thumb is sized to the screen's share of the page and can be dragged, and a click on the track
+  jumps there.

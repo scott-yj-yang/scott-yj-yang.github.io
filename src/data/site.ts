@@ -16,7 +16,7 @@ export const site = {
   nameZh: "杨源嘉",
   shortName: "Scott Yang",
   description:
-    "Virtual neuroscience: building virtual animals to study how the brain controls the body. PhD student in Neurosciences at UC San Diego.",
+    "Virtual neuroscience: building digital twins of animals to study embodied intelligence. PhD student in Neurosciences at UC San Diego.",
   /** Who and where, as the footer gives it. */
   affiliation: [
     "PhD student, Neurosciences",

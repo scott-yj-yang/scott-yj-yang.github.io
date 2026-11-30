@@ -22,7 +22,7 @@ pnpm check        # type-check Astro files
 - **Projects:** `src/content/projects/` — one `.mdx` per side project
 - **Writing:** `src/content/writing/` — blog posts in MDX
 - **News:** `src/content/news/` — short dated items for the home page
-- **Photography:** `src/content/photos/` — one `.md` per photograph (title, place, date, alt text, `order`), shown in the gallery above the home page's landing. To add photos, put the originals in a folder and run `node scripts/prepare-photos.mjs --gallery <folder>`: it resizes them, strips camera and GPS data, and writes a stub entry for each new one to fill in. The entry with `masthead: true` is the landing's photo and the gallery's first plate.
+- **Photography:** `src/content/photos/` — one `.md` per photograph (title, place, date, alt text, `order`), shown in the gallery above the home page's landing. To add photos, put the originals in a folder and run `node scripts/prepare-photos.mjs --gallery <folder>`: it resizes them, strips camera and GPS data, and writes a stub entry for each new one to fill in. The entry with `masthead: true` is the landing's photo and the wall's first tile. Write the story behind a photograph in its entry's body; it shows when someone selects the photo.
 - **Name, links, menu, interactive demos:** `src/data/site.ts`
 - **CV:** `src/pages/cv.astro` + `public/cv/Yuanjia-Scott-Yang-CV.pdf`. The page takes its publications and presentations from the papers and talks above; its other sections are lists at the top of the file.
 
@@ -65,8 +65,12 @@ photography (the page opens scrolled to the landing). Scrolling down, the masthe
 pinned, enlarges, blurs and dissolves into the page's sky tint while the page slides over it.
 Scrolling up, the reader first pulls through half a screen in which the page barely moves
 (`--pull-length` and `--pull-give` in `global.css` set how far and how stiff), then the photo grows to
-fill the screen and the gallery's photographs fade in one over another. A rail down the right edge
-is a table of contents and a map of the page, and at the landing it invites the reader up. CSS scroll-driven animations do this
+fill the screen; scrolling on, it shrinks into the first tile of a three-column wall of all the
+photographs. Stopping partway through the pull springs back to the landing. Selecting a tile opens
+the story behind that photograph: the body of its entry in `src/content/photos/`. Past the pull the
+menu bar tucks away, and comes back when the pointer reaches the top edge. A rail down the right
+edge is a table of contents, a map of the page and its scrollbar (drag the orange thumb), and at the
+landing it invites the reader up. CSS scroll-driven animations do this
 where the browser supports them, with a script fallback in `index.astro`; with reduced motion
 everything simply scrolls. The design is in
 `docs/superpowers/specs/2026-11-23-photography-gallery-design.md`.
