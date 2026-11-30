@@ -103,16 +103,14 @@ const sections = [
   { label: "Honors", href: "#honors" },
 ];
 ---
-<BaseLayout title="CV" description="Curriculum vitae of Yuanjia (Scott) Yang.">
-  <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-    <h1 class="page-title">Curriculum Vitae</h1>
-    <a href={pdf} target="_blank" rel="noopener noreferrer" class="link text-sm">
-      Download PDF <span aria-hidden="true">↓</span>
-    </a>
-  </div>
-  <LinkList links={sections} class="mt-4" />
+<BaseLayout wide title="CV" description="Curriculum vitae of Yuanjia (Scott) Yang.">
+  <header class="page-head">
+    <h1 class="title">Curriculum Vitae</h1>
+    <a href={pdf} target="_blank" rel="noopener noreferrer" class="more">Download the PDF</a>
+    <LinkList links={sections} />
+  </header>
 
-  <Section id="education" title="Education and training" class="mt-12">
+  <Section id="education" title="Education and training">
     <ul>
       {education.map((item) => (
         <li class="border-b border-rule py-5 last:border-b-0">
@@ -128,7 +126,7 @@ const sections = [
     </ul>
   </Section>
 
-  <Section id="publications" title="Publications" class="mt-14">
+  <Section id="publications" title="Publications">
     <ul>
       {papers.map((paper, i) => (
         <PubItem
@@ -138,10 +136,10 @@ const sections = [
         />
       ))}
     </ul>
-    {hasCoFirst && <p class="mt-1 text-xs text-faint">* Equal contribution</p>}
+    {hasCoFirst && <p class="mt-3 meta text-faint">* Equal contribution</p>}
   </Section>
 
-  <Section id="presentations" title="Conferences and presentations" class="mt-14">
+  <Section id="presentations" title="Conferences and presentations">
     <ul>
       {talks.map((talk) => (
         <TalkEntry
@@ -158,7 +156,7 @@ const sections = [
     </ul>
   </Section>
 
-  <Section id="research-experience" title="Research experience" class="mt-14">
+  <Section id="research-experience" title="Research experience">
     <ul>
       {research.map((item) => (
         <li class="border-b border-rule py-5 last:border-b-0">
@@ -177,7 +175,7 @@ const sections = [
     </ul>
   </Section>
 
-  <Section id="teaching" title="Teaching & mentorship" class="mt-14">
+  <Section id="teaching" title="Teaching & mentorship">
     <div class="py-5">
       <h3 class="font-medium text-ink">{teaching.title}</h3>
       <p class="mt-1 text-sm leading-relaxed text-muted">{teaching.place}</p>
@@ -190,7 +188,7 @@ const sections = [
     </div>
   </Section>
 
-  <Section id="skills" title="Technical skills" class="mt-14">
+  <Section id="skills" title="Technical skills">
     <dl class="py-3">
       {skills.map((skill) => (
         <div class="grid gap-x-6 py-2 text-sm sm:grid-cols-[10rem_1fr]">
@@ -201,7 +199,7 @@ const sections = [
     </dl>
   </Section>
 
-  <Section id="honors" title="Honors and awards" class="mt-14">
+  <Section id="honors" title="Honors and awards">
     <ul>
       {honors.map((item) => (
         <li class="border-b border-rule py-4 last:border-b-0">

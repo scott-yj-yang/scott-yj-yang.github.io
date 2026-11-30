@@ -1,0 +1,198 @@
+---
+// Site-wide search, after the lab site's: a dialog over a build-time index
+// (/search.json: pages, research, papers, talks, projects, photographs),
+// loaded on first open. Opens from the header's Search button, or "/" or
+// Cmd/Ctrl-K anywhere you are not typing. Arrow keys move through the
+// results; Enter opens one; Escape closes. Styles: .search in global.css.
+---
+<dialog class="search" aria-labelledby="search-label" data-search>
+  <form class="search-bar" role="search" data-search-form>
+    <label id="search-label" for="search-q" class="sr-only">Search the site</label>
+    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.75" /><path d="m13 13 4.5 4.5" /></svg>
+    <input
+      id="search-q"
+      type="search"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder="Papers, talks, projects, photographs"
+      role="combobox"
+      aria-expanded="true"
+      aria-controls="search-results"
+      data-search-input
+    />
+    <button type="button" class="search-close meta" data-search-close aria-label="Close search">Esc</button>
+  </form>
+  <div class="search-body">
+    <p class="search-status meta" role="status" aria-live="polite" data-search-status></p>
+    <div id="search-results" role="listbox" aria-label="Results" data-search-results></div>
+  </div>
+</dialog>
+
+<script>
+  type Doc = { type: string; title: string; detail?: string; url: string; text?: string };
+  type Indexed = Doc & { all: string; head: string };
+
+  const ORDER = ["Page", "Research", "Paper", "Talk", "Project", "Photo"];
+  const GROUP: Record<string, string> = {
+    Page: "Pages",
+    Research: "Research",
+    Paper: "Publications",
+    Talk: "Talks & posters",
+    Project: "Side projects",
+    Photo: "Photography",
+  };
+  /** Lowercase, without accents, so "Olveczky" finds "Ölveczky". */
+  const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+  let docs: Indexed[] | null = null;
+  let opener: HTMLElement | null = null;
+
+  const parts = () => {
+    const dialog = document.querySelector<HTMLDialogElement>("[data-search]");
+    if (!dialog) return null;
+    return {
+      dialog,
+      input: dialog.querySelector<HTMLInputElement>("[data-search-input]")!,
+      results: dialog.querySelector<HTMLElement>("[data-search-results]")!,
+      status: dialog.querySelector<HTMLElement>("[data-search-status]")!,
+    };
+  };
+
+  async function load() {
+    if (docs) return docs;
+    const all: Doc[] = await fetch("/search.json").then((r) => r.json());
+    docs = all.map((d) => ({ ...d, head: fold(d.title), all: fold([d.title, d.detail, d.text].filter(Boolean).join(" ")) }));
+    return docs;
+  }
+
+  function render() {
+    const p = parts();
+    if (!p || !docs) return;
+    const terms = fold(p.input.value).split(/\s+/).filter(Boolean);
+    p.results.replaceChildren();
+    if (!terms.length) {
+      p.status.textContent = "Type to search papers, talks, projects and photographs.";
+      return;
+    }
+    // Every word must appear; titles that start with the first word come first.
+    const hits = docs
+      .filter((d) => terms.every((t) => d.all.includes(t)))
+      .map((d) => ({ d, score: (d.head.startsWith(terms[0]) ? 2 : 0) + (terms.every((t) => d.head.includes(t)) ? 1 : 0) }))
+      .sort((a, b) => b.score - a.score);
+    p.status.textContent = hits.length ? `${hits.length} result${hits.length === 1 ? "" : "s"}` : "Nothing found.";
+    let n = 0;
+    for (const type of ORDER) {
+      const group = hits.filter((h) => h.d.type === type).slice(0, 6);
+      if (!group.length) continue;
+      const label = document.createElement("p");
+      label.className = "search-group";
+      label.textContent = GROUP[type];
+      label.id = `search-group-${type}`;
+      p.results.append(label);
+      for (const { d } of group) {
+        const a = document.createElement("a");
+        a.className = "search-hit";
+        a.href = d.url;
+        a.id = `search-hit-${n++}`;
+        a.setAttribute("role", "option");
+        a.setAttribute("aria-describedby", label.id);
+        if (/^https?:/.test(d.url)) {
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+        }
+        const title = document.createElement("span");
+        title.className = "search-hit-title";
+        title.textContent = d.title;
+        a.append(title);
+        if (d.detail) {
+          const detail = document.createElement("span");
+          detail.className = "search-hit-detail";
+          detail.textContent = d.detail;
+          a.append(detail);
+        }
+        p.results.append(a);
+      }
+    }
+    select(0);
+  }
+
+  function select(i: number) {
+    const p = parts();
+    if (!p) return;
+    const hits = [...p.results.querySelectorAll<HTMLElement>(".search-hit")];
+    hits.forEach((h, j) => h.setAttribute("aria-selected", String(j === i)));
+    const chosen = hits[i];
+    if (chosen) {
+      p.input.setAttribute("aria-activedescendant", chosen.id);
+      chosen.scrollIntoView({ block: "nearest" });
+    } else {
+      p.input.removeAttribute("aria-activedescendant");
+    }
+  }
+
+  async function open() {
+    const p = parts();
+    if (!p || p.dialog.open) return;
+    opener = document.activeElement as HTMLElement | null;
+    p.dialog.showModal();
+    p.input.select();
+    p.status.textContent = "Loading…";
+    await load();
+    render();
+  }
+
+  function close() {
+    const p = parts();
+    if (p?.dialog.open) p.dialog.close();
+  }
+
+  document.addEventListener("click", (e) => {
+    const target = e.target as HTMLElement;
+    if (target.closest("[data-search-open]")) return void open();
+    const p = parts();
+    if (!p?.dialog.open) return;
+    if (target.closest("[data-search-close]") || target === p.dialog) return close();
+    if (target.closest(".search-hit")) close();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    const p = parts();
+    if (!p) return;
+    if (p.dialog.open) {
+      const hits = [...p.results.querySelectorAll<HTMLElement>(".search-hit")];
+      const at = hits.findIndex((h) => h.getAttribute("aria-selected") === "true");
+      if (e.key === "ArrowDown" && hits.length) {
+        e.preventDefault();
+        select(Math.min(hits.length - 1, at + 1));
+      } else if (e.key === "ArrowUp" && hits.length) {
+        e.preventDefault();
+        select(Math.max(0, at - 1));
+      } else if (e.key === "Enter" && e.target === p.input && hits[at]) {
+        e.preventDefault();
+        hits[at].click();
+      }
+      return;
+    }
+    const el = e.target as HTMLElement;
+    const typing = el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+    if ((e.key === "/" && !typing) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) {
+      e.preventDefault();
+      open();
+    }
+  });
+
+  document.addEventListener("input", (e) => {
+    if ((e.target as HTMLElement).matches?.("[data-search-input]")) render();
+  });
+  document.addEventListener("submit", (e) => {
+    if ((e.target as HTMLElement).matches?.("[data-search-form]")) e.preventDefault();
+  });
+  // Back to where the reader was when it closes.
+  document.addEventListener(
+    "close",
+    (e) => {
+      if ((e.target as HTMLElement).matches?.("[data-search]")) opener?.focus?.();
+    },
+    true,
+  );
+</script>

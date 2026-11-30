@@ -1,24 +1,35 @@
 ---
-/** A labelled section: small uppercase label over a hairline, optional link at the right. */
+/**
+ * A section, after the lab site's ledger: a narrow column that names it (its
+ * heading, with a "#" link to it; a line on what it holds; a link to more),
+ * sticky on wide screens, beside the wide column that holds it. Sections are
+ * parted by hairlines. Styles: .ledger in global.css.
+ */
 interface Props {
   title: string;
-  /** Anchor id, for in-page links such as /research#talks. */
+  /** Anchor id, for in-page links such as /research#talks and the heading's "#". */
   id?: string;
+  /** A line under the heading on what the section holds. */
+  description?: string;
   href?: string;
   linkLabel?: string;
   class?: string;
 }
 
-const { title, id, href, linkLabel, class: className } = Astro.props;
+const { title, id, description, href, linkLabel, class: className } = Astro.props;
+const headingId = id ? `${id}-title` : undefined;
 ---
-<section id={id} class:list={["scroll-mt-24", className]}>
-  <div class="flex items-baseline justify-between gap-4 border-b border-rule pb-2">
-    <h2 class="section-label">{title}</h2>
-    {href && linkLabel && (
-      <a href={href} class="link shrink-0 text-sm">
-        {linkLabel} <span aria-hidden="true">→</span>
-      </a>
-    )}
+<section id={id} class:list={["ledger", className]} aria-labelledby={headingId}>
+  <header class="ledger-head">
+    <div class="anchored">
+      <h2 id={headingId}>{title}</h2>
+      {id && <a class="anchor" href={`#${id}`} aria-label={`Link to this section: ${title}`}>#</a>}
+    </div>
+    {description && <p>{description}</p>}
+    {href && linkLabel && <a class="more" href={href}>{linkLabel}</a>}
+    <slot name="head" />
+  </header>
+  <div class="min-w-0">
+    <slot />
   </div>
-  <slot />
 </section>

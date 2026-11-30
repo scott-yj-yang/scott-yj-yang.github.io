@@ -3,6 +3,7 @@ import "katex/dist/katex.min.css";
 import { ClientRouter } from "astro:transitions";
 import Header from "@/components/Header.astro";
 import Footer from "@/components/Footer.astro";
+import SearchDialog from "@/components/SearchDialog.astro";
 import { site } from "@/data/site";
 import "@/styles/global.css";
 
@@ -10,9 +11,21 @@ interface Props {
   /** Short page name ("Research"). The site name is appended; omit on the home page. */
   title?: string;
   description?: string;
+  /**
+   * The page opens on a full-width masthead (slot "masthead"), with the header
+   * over it. A gallery (slot "gallery") sits above it on screen and the page
+   * opens scrolled to the masthead: up for the gallery, down for the page.
+   */
+  masthead?: boolean;
+  /**
+   * The page is a list of sections (ledgers) in the wide container, as the home,
+   * Research, Side Projects and CV pages are. Otherwise the page is one column
+   * of reading width (posts, project pages, the interactive demos).
+   */
+  wide?: boolean;
 }
 
-const { title, description = site.description } = Astro.props;
+const { title, description = site.description, masthead = false, wide = masthead } = Astro.props;
 const fullTitle = title ? `${title} — ${site.name}` : site.name;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
@@ -35,6 +48,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
       // navigation: the router swaps <html>'s attributes for the new page's.
       (function () {
         function applyTheme() {
+          // "js": scripts run, so the CSS may fold the phone menu behind its button.
+          document.documentElement.classList.add("js");
           var stored = null;
           try { stored = localStorage.getItem("theme"); } catch (e) {}
           var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -47,18 +62,85 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         }
       })();
     </script>
+    <script is:inline>
+      // How the home page's photographs move as the page scrolls. "motion": they
+      // are pinned behind the page and animated; "sda" as well: CSS scroll-driven
+      // animations do it, otherwise a script in index.astro does. Neither (reduced
+      // motion, or no script): they scroll like any picture. Set before first
+      // paint, and again after each navigation, as the router resets <html>.
+      (function () {
+        function applyMotion() {
+          var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          var root = document.documentElement.classList;
+          root.toggle("motion", !reduce);
+          // The pull and hinge drive elements outside their spacers, which needs
+          // timeline-scope as well as view timelines.
+          root.toggle("sda", !reduce && CSS.supports("animation-timeline: view()") && CSS.supports("timeline-scope: --a"));
+        }
+        applyMotion();
+        // The home page's opening (index.astro plays it): on a fresh visit to the
+        // landing, the photo first fills the screen. Not on back or forward, not
+        // when the address names a place, not with reduced motion.
+        var nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+        if (
+          document.documentElement.classList.contains("motion") &&
+          location.pathname === "/" &&
+          !location.hash &&
+          (!nav || nav.type === "navigate")
+        ) {
+          document.documentElement.classList.add("opening");
+        }
+        if (!window.__motionApplied) {
+          window.__motionApplied = true;
+          document.addEventListener("astro:after-swap", applyMotion);
+        }
+      })();
+    </script>
+    <slot name="head" />
   </head>
-  <body class="min-h-screen bg-paper font-sans text-ink antialiased">
+  <body class:list={["min-h-screen bg-paper font-sans text-ink antialiased", masthead && "has-masthead"]}>
     <a
       href="#main"
       class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded focus:bg-paper focus:px-3 focus:py-2 focus:text-sm"
     >
       Skip to content
     </a>
-    <Header />
-    <main id="main" class="mx-auto max-w-3xl px-6 py-12 sm:py-16">
-      <slot />
-    </main>
+    {masthead ? (
+      <div class="landing" id="home">
+        <Header overlay />
+        <slot name="masthead" />
+      </div>
+    ) : (
+      <Header />
+    )}
+    <!-- Under a masthead, the page is a sheet that slides up over its photo. -->
+    <div class:list={[masthead && "sheet"]}>
+      <main id="main" class:list={[wide ? "wrap pb-8" : "mx-auto max-w-3xl px-6 py-12 sm:py-16"]}>
+        <slot />
+      </main>
+    </div>
     <Footer />
+    <SearchDialog />
+    <slot name="gallery" />
+    {masthead && (
+      <script is:inline>
+        // Open at the landing, not at the top of the gallery above it, unless the
+        // address names a place on the page. (Chromium does this itself through
+        // scroll-initial-target; this covers the rest.) On reload or back, the
+        // browser then restores the reader's own place over it.
+        (function () {
+          var landing = document.getElementById("home");
+          if (landing && !location.hash) window.scrollTo({ top: landing.offsetTop, behavior: "instant" });
+          // The opening (html.opening): start the rise as soon as the full-screen
+          // state has been painted once; not waiting on the photo or other scripts.
+          var root = document.documentElement;
+          if (root.classList.contains("opening")) {
+            requestAnimationFrame(function () {
+              requestAnimationFrame(function () { root.classList.add("opening-play"); });
+            });
+          }
+        })();
+      </script>
+    )}
   </body>
 </html>

@@ -24,14 +24,17 @@ const sections = [
 ];
 ---
 <BaseLayout
+  wide
   title="Research"
   description="Publications, research software, and conference presentations by Yuanjia (Scott) Yang."
 >
-  <h1 class="page-title">Research</h1>
-  <p class="mt-3 text-muted">Publications, research software, and conference presentations.</p>
-  <LinkList links={sections} class="mt-4" />
+  <header class="page-head">
+    <h1 class="title">Research</h1>
+    <p class="lede">Publications, research software, and conference presentations.</p>
+    <LinkList links={sections} />
+  </header>
 
-  <Section id="publications" title="Publications" class="mt-12">
+  <Section id="publications" title="Publications" description={hasCoFirst ? "Papers, preprints and theses, newest first. * Equal contribution." : "Papers, preprints and theses, newest first."}>
     <ul>
       {papers.map((paper, i) => (
         <PubItem
@@ -41,10 +44,9 @@ const sections = [
         />
       ))}
     </ul>
-    {hasCoFirst && <p class="mt-1 text-xs text-faint">* Equal contribution</p>}
   </Section>
 
-  <Section id="software" title="Software" class="mt-14">
+  <Section id="software" title="Software" description="Open-source tools for building and training virtual animals, and more.">
     <ul>
       {software.map((item) => {
         const hasPage = Boolean(item.body?.trim());
@@ -74,7 +76,7 @@ const sections = [
     </ul>
   </Section>
 
-  <Section id="talks" title="Talks & posters" class="mt-14">
+  <Section id="talks" title="Talks & posters" description="Conference talks and posters, newest first.">
     <ul>
       {talks.map((talk) => (
         <TalkEntry

@@ -1,14 +1,34 @@
 /** Site-wide facts: edit here and the header, footer and home page follow. */
 export const site = {
   name: "Yuanjia (Scott) Yang",
+  /**
+   * The name again, cut into its pinyin syllables. The home page sets each
+   * syllable's character centred underneath it: 源 under Yuan, 嘉 under jia,
+   * 杨 under Yang. The texts must join up to `name` exactly.
+   */
+  nameParts: [
+    { text: "Yuan", hanzi: "源" },
+    { text: "jia", hanzi: "嘉" },
+    { text: " (Scott) " },
+    { text: "Yang", hanzi: "杨" },
+  ] as { text: string; hanzi?: string }[],
+  /** The Chinese name as written, read aloud by screen readers. */
+  nameZh: "杨源嘉",
   shortName: "Scott Yang",
   description:
-    "PhD student in Neurosciences at UC San Diego. NeuroAI, motor control, biomechanics.",
+    "Virtual neuroscience: building digital twins of animals to study embodied intelligence. PhD student in Neurosciences at UC San Diego.",
+  /** Who and where, as the footer gives it. */
+  affiliation: [
+    "PhD student, Neurosciences",
+    "University of California San Diego",
+    "Talmo Lab, Salk Institute for Biological Studies",
+  ],
   /** Shown as plain text, written out so scrapers do not harvest it. */
   email: "yuy004 [at] health [dot] ucsd [dot] edu",
   funding: "Research supported by NIH BRAIN U01 (1U01NS136507)",
   nav: [
     { label: "Research", href: "/research" },
+    { label: "Photography", href: "/#photography" },
     { label: "Side Projects", href: "/projects" },
     { label: "Writing", href: "/writing" },
     { label: "CV", href: "/cv" },

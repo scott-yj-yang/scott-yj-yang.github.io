@@ -1,6 +1,6 @@
 ---
 import { getCollection, render } from "astro:content";
-import { Image } from "astro:assets";
+import { Image, Picture } from "astro:assets";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import Section from "@/components/Section.astro";
 import PubItem from "@/components/PubItem.astro";
@@ -10,23 +10,41 @@ import Clip from "@/components/Clip.astro";
 import LinkList from "@/components/LinkList.astro";
 import { site } from "@/data/site";
 import { comparePapers } from "@/lib/papers";
-import heroImage from "@/assets/scott-hero.jpg";
+// Prepared from the original by scripts/prepare-photos.mjs.
+import portraitImage from "@/assets/portrait/portrait.jpg";
+// The Chinese name in my own hand, one SVG per character (scripts/handwritten-name.py).
+import Yuan from "@/assets/name/yuan.svg";
+import Jia from "@/assets/name/jia.svg";
+import Yang from "@/assets/name/yang.svg";
 
 const selectedPapers = (await getCollection("papers", ({ data }) => !data.draft && data.selected))
   .sort(comparePapers);
 const hasCoFirst = selectedPapers.some((p) => p.data.authors.some((a) => a.isCoFirst));
 
-// The project shown, with its clip, under the introduction.
-const featured = (await getCollection("research-code", ({ data }) => !data.draft && data.featured))
-  .sort((a, b) => a.data.order - b.data.order)[0];
-const featuredLinks = featured
-  ? [
-      { label: "Overview", href: `/research/${featured.id}` },
-      featured.data.arxiv && { label: "Paper", href: featured.data.arxiv },
-      { label: "Code", href: featured.data.repo },
-      featured.data.demo && { label: "Live demo", href: featured.data.demo },
-    ].filter((l): l is { label: string; href: string } => Boolean(l))
-  : [];
+// Virtual neuroscience: the lab's simulation tools. The featured one supplies
+// the section's headline, text and clip; each tool then gets a row of links.
+const tools = (await getCollection("research-code", ({ data }) => !data.draft && data.org === "Talmo Lab"))
+  .sort((a, b) => a.data.order - b.data.order);
+const featured = tools.find((t) => t.data.featured) ?? tools[0];
+const papers = await getCollection("papers");
+const venueFor = (id: string) => {
+  const paper = papers.find((p) => p.id === id)?.data;
+  return paper ? [paper.venue, paper.note].filter(Boolean).join(", ") : undefined;
+};
+const linksFor = (tool: (typeof tools)[number]) =>
+  [
+    { label: "Overview", href: `/research/${tool.id}` },
+    tool.data.arxiv && { label: "Paper", href: tool.data.arxiv },
+    { label: "Code", href: tool.data.repo },
+    tool.data.demo && { label: "Live demo", href: tool.data.demo },
+  ].filter((l): l is { label: string; href: string } => Boolean(l));
+
+// How a virtual animal is made, after the MIMIC-MJX pipeline.
+const steps = [
+  { title: "Record", text: "Markerless 3D motion capture of real animals, moving freely." },
+  { title: "Embody", text: "STAC-MJX fits a biomechanical body model to that motion, on the GPU." },
+  { title: "Emulate", text: "track-mjx trains a neural network to drive the body through physics, imitating the animal." },
+];
 
 // The three most recent talks and posters.
 const recentTalks = (await getCollection("talks", ({ data }) => !data.draft))
@@ -37,22 +55,254 @@ const recentNews = (await getCollection("news"))
   .sort((a, b) => b.data.date.getTime() - a.data.date.getTime())
   .slice(0, 5);
 
-const interests = ["neuroAI", "motor control", "biomechanics", "deep RL", "virtual rodents"];
+if (site.nameParts.map((p) => p.text).join("") !== site.name) {
+  throw new Error("site.nameParts must join up to site.name");
+}
+const handwriting: Record<string, typeof Yuan> = { 源: Yuan, 嘉: Jia, 杨: Yang };
+
+// Photographs: the masthead's is the landing's photo and the wall's first
+// tile; the rest follow it on the wall.
+const photos = (await getCollection("photos", ({ data }) => !data.draft)).sort((a, b) => a.data.order - b.data.order);
+const mastheadPhoto = photos.find((p) => p.data.masthead);
+if (!mastheadPhoto) throw new Error("One photo in src/content/photos needs masthead: true");
+const mastheadImage = mastheadPhoto.data.image;
+const places = [...new Set(photos.map((p) => p.data.place).filter(Boolean))].join(", ");
+const monthYear = (d: Date) => d.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+const caption = ({ data }: (typeof photos)[number]) =>
+  [data.title, data.place, data.date.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })]
+    .filter(Boolean)
+    .join(" · ");
+const widthsFor = ({ data }: (typeof photos)[number]) => [640, 960, 1440, 1920, 2560, 3200].filter((w) => w <= data.image.width);
+
+// The rail down the right edge: every place on the page, top to bottom as on
+// screen. The script places each at its share of the page's scroll.
+const railItems = [
+  { id: "photography-wall", label: "Photography", kind: "index" },
+  { id: "photography", label: mastheadPhoto.data.title, kind: "photo" },
+  { id: "home", label: "Home", kind: "home" },
+  { id: "virtual-neuroscience", label: "Virtual neuroscience", kind: "section" },
+  { id: "publications", label: "Publications", kind: "section" },
+  { id: "presentations", label: "Presentations", kind: "section" },
+  { id: "news", label: "News", kind: "section" },
+];
 ---
-<BaseLayout>
-  <!-- About -->
+<BaseLayout masthead>
   <!--
-    Three pieces: portrait, text, profile links. On a phone they stack in that
-    order. From 640 px the text takes the left column, and the portrait sits on
-    the right with the links under it.
+    Masthead: the alpenglow photo, with the name set in its sky. Styles are the
+    .masthead-* rules in global.css.
   -->
-  <section class="grid items-start gap-x-12 gap-y-6 sm:grid-cols-[minmax(0,1fr)_15rem] sm:grid-rows-[auto_1fr]">
+  <section class="masthead" slot="masthead" aria-labelledby="name">
     <!--
-      The portrait is a button: press it and a trans flag slides out from behind
-      its upper-right corner; press again and it tucks back in. Styles are in
-      global.css (.portrait-*), the click handler is at the end of this file.
+      The persistent banner (.banner in global.css): the photo's top strip, kept
+      at the top of the screen once the page has scrolled past the landing. The
+      same files as the photo below, so nothing is fetched twice.
     -->
-    <div class="relative justify-self-start sm:col-start-2 sm:row-start-1 sm:justify-self-center">
+    <div class="banner" aria-hidden="true">
+      <div class="banner-frame">
+        <Picture
+          src={mastheadImage}
+          formats={["avif", "webp"]}
+          widths={[640, 960, 1280, 1920, 2560, 3200]}
+          sizes="(max-aspect-ratio: 3/2) 150vh, 100vw"
+          quality={72}
+          alt=""
+          loading="eager"
+          class="masthead-img"
+        />
+        <!-- A slightly blurred copy (the same files) that fades in as the photo becomes the bar. -->
+        <Picture
+          src={mastheadImage}
+          formats={["avif", "webp"]}
+          widths={[640, 960, 1280, 1920, 2560, 3200]}
+          sizes="(max-aspect-ratio: 3/2) 150vh, 100vw"
+          quality={72}
+          alt=""
+          loading="eager"
+          class="masthead-img masthead-img--soft"
+        />
+      </div>
+    </div>
+    <div class="masthead-inner on-photo">
+      <!-- Each syllable carries its character, in my own hand, drawn centred underneath it. -->
+      <h1 id="name" class="masthead-name">
+        {site.nameParts.map((part) => {
+          const Hand = part.hanzi ? handwriting[part.hanzi] : undefined;
+          return part.hanzi ? (
+            <span class="name-syllable">{part.text}{Hand && <Hand class="hand" aria-hidden="true" focusable="false" />}</span>
+          ) : (
+            part.text
+          );
+        })}
+      </h1>
+      <p class="sr-only" lang="zh-Hans">{site.nameZh}</p>
+    </div>
+    <!--
+      The photo. With motion it is pinned behind the page at full screen (the
+      band shows its upper part): scrolling up it settles to fill the screen as
+      the start of the photographs (it then shrinks into the wall's first tile);
+      scrolling down it enlarges, blurs and fades.
+    -->
+    <div class="masthead-photo">
+      <div class="masthead-frame">
+        <Picture
+          src={mastheadImage}
+          formats={["avif", "webp"]}
+          widths={[640, 960, 1280, 1920, 2560, 3200]}
+          sizes="(max-aspect-ratio: 3/2) 150vh, 100vw"
+          quality={72}
+          alt={mastheadPhoto.data.alt}
+          loading="eager"
+          fetchpriority="high"
+          class="masthead-img"
+        />
+        <!-- The blurred copy that fades in on scroll; blurred, a small file does. -->
+        <Image
+          src={mastheadImage}
+          widths={[640]}
+          sizes="640px"
+          quality={60}
+          alt=""
+          aria-hidden="true"
+          loading="eager"
+          class="masthead-img masthead-img--soft"
+        />
+      </div>
+      <p class="photo-caption masthead-caption" aria-hidden="true">{caption(mastheadPhoto)}</p>
+    </div>
+  </section>
+
+  <!--
+    Photography, above the landing on screen (styles: .gallery, .wall-*, .tile,
+    .story). Bottom to top: the pull, a stretch the reader scrolls through
+    against some friction before anything opens; the hinge, where the masthead
+    photo grows to fill the screen; then the wall, square tiles in the manner of
+    an Instagram profile, into whose first tile the full-screen photo shrinks as
+    the wall comes down (the script below). Since the reader arrives from below,
+    the wall stacks its rows upward: the first photograph at the bottom left,
+    later ones rightward, then up, and its header at the very top. Selecting a
+    tile opens the story behind the photograph.
+  -->
+  <div class="gallery" slot="gallery" aria-label="Photography">
+    <div class="pull" aria-hidden="true"></div>
+    <div class="hinge" id="photography"></div>
+    <section class="wall-section" id="photography-wall" aria-labelledby="wall-title">
+      <div class="wall-wrap">
+        <ul class="wall" role="list">
+          {photos.map((photo, i) => (
+            <li>
+              <button type="button" class="tile" data-story-open={photo.id} data-first={i === 0 ? "" : undefined} aria-haspopup="dialog">
+                <Image
+                  src={photo.data.image}
+                  alt={photo.data.alt}
+                  widths={[320, 640, 960]}
+                  sizes="(min-width: 1000px) 320px, 34vw"
+                  class="tile-img"
+                />
+                <span class="tile-cap" aria-hidden="true">{photo.data.title}</span>
+                <span class="sr-only">. Open the story behind it.</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <header class="wall-head">
+          <h2 id="wall-title" class="title">Photography</h2>
+          <p class="meta text-muted">{photos.length} photographs{places && ` · ${places}`}</p>
+          <p class="text-muted">Photographs I have taken. Select one for the story behind it.</p>
+          <a href="#home" class="more">Back to research</a>
+        </header>
+      </div>
+    </section>
+  </div>
+
+  <!--
+    The stories: one dialog, one article per photograph (its photo large, then
+    where and when, and the story from the photograph's file in
+    src/content/photos/). Previous and next, the arrow keys, and Escape.
+  -->
+  <dialog class="story" slot="gallery" data-story>
+    <div class="story-bar">
+      <span class="story-count meta" data-story-count></span>
+      <button type="button" class="icon-btn" data-story-step="-1" aria-label="Previous photograph">
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M12 4 6 10l6 6" /></svg>
+      </button>
+      <button type="button" class="icon-btn" data-story-step="1" aria-label="Next photograph">
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m8 4 6 6-6 6" /></svg>
+      </button>
+      <button type="button" class="icon-btn" data-story-close aria-label="Close" autofocus>
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
+      </button>
+    </div>
+    {photos.map(async (photo) => {
+      const { Content } = await render(photo);
+      return (
+        <article class="story-item" data-story-item={photo.id} aria-labelledby={`story-${photo.id}`} hidden>
+          <div class="story-photo">
+            <Picture
+              src={photo.data.image}
+              formats={["avif", "webp"]}
+              widths={widthsFor(photo)}
+              sizes="(min-width: 760px) 62vw, 100vw"
+              quality={80}
+              alt={photo.data.alt}
+              loading="lazy"
+            />
+          </div>
+          <div class="story-text">
+            <p class="meta text-muted">{[photo.data.place, monthYear(photo.data.date)].filter(Boolean).join(" · ")}</p>
+            <h2 id={`story-${photo.id}`} class="h2">{photo.data.title}</h2>
+            <div class="story-body"><Content /></div>
+          </div>
+        </article>
+      );
+    })}
+  </dialog>
+
+  <!--
+    The second check on the way up (.pull-cue in global.css): once the reader
+    starts pulling up from the landing, a small card asks them to keep going,
+    and its line fills as they do. It goes as the gallery opens, or as they
+    turn back. Guidance only, so hidden from screen readers (the menu and the
+    rail say where the photography is).
+  -->
+  <div class="pull-cue" slot="gallery" aria-hidden="true">
+    <div class="pull-cue-card">
+      <span class="pull-cue-arrow">↑</span>
+      <p class="pull-cue-text">Keep scrolling for more photos</p>
+      <span class="pull-cue-track"><span class="pull-cue-fill"></span></span>
+    </div>
+  </div>
+
+  <!--
+    The rail: a table of contents down the right edge and a map of the page,
+    with an invitation to scroll up at the landing (styles: .rail-*).
+  -->
+  <nav class="rail" slot="gallery" aria-label="On this page" data-state="landing">
+    <div class="rail-track">
+      <span class="rail-line" aria-hidden="true"></span>
+      <span class="rail-pull" aria-hidden="true"><span class="rail-pull-fill"></span></span>
+      <ol>
+        {railItems.map((item) => (
+          <li class:list={["rail-item", `rail-item--${item.kind}`]} data-target={item.id}>
+            <a href={`#${item.id}`} aria-label={item.label}>
+              <span class="rail-label" aria-hidden="true">{item.label}</span>
+              <span class="rail-tick"></span>
+            </a>
+          </li>
+        ))}
+      </ol>
+      <span class="rail-thumb" aria-hidden="true"></span>
+      <a href="#photography" class="rail-cue" tabindex="-1">Photography <span aria-hidden="true">↑</span></a>
+    </div>
+  </nav>
+
+  <!--
+    Intro: the portrait stands on the foot of the photo, half above it and half
+    below; beside it, what I work on (.intro-* rules). The portrait is a button:
+    press it and a trans flag slides out from behind its upper-right corner
+    (.portrait-* rules; the click handler is at the end of this file).
+  -->
+  <section class="intro" aria-label="About">
+    <div class="intro-photo">
       <button
         type="button"
         class="portrait-button"
@@ -60,35 +310,27 @@ const interests = ["neuroAI", "motor control", "biomechanics", "deep RL", "virtu
         aria-pressed="false"
         aria-label={`Portrait of ${site.name}. Press to show the trans pride flag.`}
       >
-        <Image
-          src={heroImage}
-          alt=""
-          width={416}
-          height={416}
-          quality={90}
-          loading="eager"
-          class="aspect-square w-40 rounded-lg object-cover sm:w-52"
-        />
+        <Image src={portraitImage} alt="" widths={[352, 704, 1056, 1400]} sizes="(min-width: 1100px) 400px, (min-width: 768px) 304px, 352px" loading="eager" />
       </button>
       <span class="portrait-flag" aria-hidden="true"><span class="portrait-flag-wave">🏳️‍⚧️</span></span>
     </div>
 
-    <div class="min-w-0 sm:col-start-1 sm:row-span-2 sm:row-start-1">
-      <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">{site.name}</h1>
-      <p class="mt-2 text-sm text-faint">a.k.a. Rheya · they/them</p>
-      <p class="mt-4 text-muted">PhD student · Neurosciences · UC San Diego</p>
-      <p class="mt-5 leading-relaxed">
-        I'm a Neurosciences PhD student at UC San Diego, working in
-        <a href="https://talmolab.org" class="link" target="_blank" rel="noopener noreferrer">Talmo Pereira's lab</a>
-        at the Salk Institute. I build neuromechanical simulation tools that let
-        virtual animals learn naturalistic behavior, bridging deep reinforcement
-        learning, biomechanics, and motor neuroscience.
+    <div class="intro-text min-w-0">
+      <p class="intro-statement">
+        I build <em>digital twins</em> of animals to study <em>embodied intelligence</em>.
       </p>
-      <p class="mt-4 text-sm text-faint">{interests.join(" · ")}</p>
-    </div>
-
-    <div class="sm:col-start-2 sm:row-start-2 sm:text-center">
-      <ul class="flex flex-wrap gap-x-4 gap-y-1.5 text-sm sm:justify-center">
+      <p class="intro-lede">
+        A body isn't just a vessel for the brain. It's the interface between an
+        animal and its world. Its shape, senses, and muscles determine what the
+        animal can perceive and do (its umwelt), and so shape how it understands
+        its surroundings. By building physically simulated animal bodies and
+        training neural networks to control them, I study how intelligence
+        emerges from the interplay of brain, body, and environment. I'm a
+        Neurosciences PhD student at UC San Diego in
+        <a href="https://talmolab.org/" class="link" target="_blank" rel="noopener noreferrer">Talmo Pereira's lab</a>
+        at the Salk Institute.
+      </p>
+      <ul class="mt-5 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
         {site.links.map((link) => (
           <li>
             <a href={link.href} class="link" target="_blank" rel="noopener noreferrer">{link.label}</a>
@@ -96,70 +338,107 @@ const interests = ["neuroAI", "motor control", "biomechanics", "deep RL", "virtu
         ))}
         <li><a href="/cv" class="link">CV</a></li>
       </ul>
-      <p class="mt-3 text-sm text-muted sm:text-xs">{site.email}</p>
+      <p class="mt-2 text-sm text-faint">{site.email}</p>
     </div>
   </section>
 
   <!--
-    Featured project: the project's name and headline lead, text on the left and
-    the render on the right (stacked on a phone, text first). The clip comes
-    after, once the reader knows what it shows.
+    The sections, after the lab site's home: each a ledger (Section.astro), its
+    name, a line on it and a link to more on the left, the content on the right.
   -->
   {featured && (
-    <Section title="Featured project" href={`/research/${featured.id}`} linkLabel="Project overview" class="mt-16">
-      <div class="grid items-start gap-x-12 gap-y-6 pt-6 sm:grid-cols-2">
-        <div class="min-w-0">
-          {featured.data.headline ? (
-            <>
-              <a href={`/research/${featured.id}`} class="link text-sm font-medium">{featured.data.title}</a>
-              <h3 class="mt-2 text-2xl font-semibold leading-tight tracking-tight text-ink">
-                {featured.data.headline}
-              </h3>
-            </>
-          ) : (
-            <h3 class="text-2xl font-semibold leading-tight tracking-tight text-ink">
-              <a href={`/research/${featured.id}`} class="hover:text-accent">{featured.data.title}</a>
-            </h3>
-          )}
-          <p class="mt-3 text-[0.9375rem] leading-relaxed text-muted">
-            {featured.data.lede ?? featured.data.blurb}
-          </p>
-          <LinkList links={featuredLinks} class="mt-4" />
-        </div>
-        {featured.data.cover && (
-          <figure>
-            <a href={`/research/${featured.id}`} class="block">
-              <Image
-                src={featured.data.cover}
-                alt={featured.data.coverAlt ?? ""}
-                widths={[360, 720]}
-                sizes="(min-width: 640px) 340px, 100vw"
-                class="w-full rounded-lg"
-              />
-            </a>
-            {featured.data.coverCaption && (
-              <figcaption class="mt-2.5 text-sm leading-relaxed text-faint">{featured.data.coverCaption}</figcaption>
-            )}
-          </figure>
+    <Section
+      id="virtual-neuroscience"
+      title="Virtual neuroscience"
+      description="How a virtual animal is made, and what it lets us see."
+      href={`/research/${featured.id}`}
+      linkLabel="Read the overview"
+    >
+      <p class="lede">{featured.data.lede ?? featured.data.blurb}</p>
+
+      <!-- The figure: panels lettered as in a paper, each its own shape, one height. -->
+      <ol class="figs mt-10" role="list">
+        {featured.data.clip && (
+          <li class="fig" style={`--ar: ${(featured.data.clip.width / featured.data.clip.height).toFixed(4)}`}>
+            <Clip {...featured.data.clip} caption={undefined} />
+            <p class="fig-cap">
+              <span class="fig-label">a</span>
+              <span class="fig-name">Real animals, and their bodies</span>
+              <span class="fig-sum">{featured.data.clip.caption}</span>
+            </p>
+          </li>
         )}
-      </div>
-      {featured.data.clip && <Clip {...featured.data.clip} class="mt-10" />}
+        {featured.data.cover && (
+          <li class="fig" style={`--ar: ${(featured.data.cover.width / featured.data.cover.height).toFixed(4)}`}>
+            <a href={`/research/${featured.id}`} class="fig-media block">
+              <Image src={featured.data.cover} alt={featured.data.coverAlt ?? ""} widths={[480, 960]} sizes="(min-width: 960px) 30vw, 100vw" />
+            </a>
+            <p class="fig-cap">
+              <span class="fig-label">b</span>
+              <span class="fig-name">Five body models</span>
+              <span class="fig-sum">{featured.data.coverCaption}</span>
+            </p>
+          </li>
+        )}
+      </ol>
+
+      <h3 class="h3 mt-12">How one is made</h3>
+      <ol class="rows mt-4" role="list">
+        {steps.map((step, i) => (
+          <li>
+            <span class="row-name"><span class="fig-label mr-2">{i + 1}</span>{step.title}</span>
+            <span class="row-desc">{step.text}</span>
+          </li>
+        ))}
+      </ol>
+      <p class="mt-5 text-muted">
+        The result is a virtual animal in which every signal can be observed, open
+        to experiments that are out of reach in a freely moving one.
+      </p>
     </Section>
   )}
 
-  <!-- Selected publications -->
-  <Section title="Selected publications" href="/research" linkLabel="All research" class="mt-16">
-    <ul>
-      {selectedPapers.map((paper) => (
-        <PubItem paper={paper.data} meta={String(paper.data.year)} />
+  <Section
+    id="software"
+    title="Software"
+    description="The open-source tools that build and train the virtual animals."
+    href="/research#software"
+    linkLabel="All research software"
+  >
+    <ul class="rows" role="list">
+      {tools.map((tool) => (
+        <li>
+          <a class="row-name text-ink no-underline hover:underline" href={`/research/${tool.id}`}>{tool.data.title}</a>
+          <span class="row-desc">
+            {tool.data.blurb}
+            {venueFor(tool.id) && <span class="meta block text-faint">{venueFor(tool.id)}</span>}
+            <LinkList links={linksFor(tool)} class="mt-1.5" />
+          </span>
+        </li>
       ))}
     </ul>
-    {hasCoFirst && <p class="mt-1 text-xs text-faint">* Equal contribution</p>}
   </Section>
 
-  <!-- Presentations: the most recent talks and posters -->
-  <Section title="Presentations" href="/research#talks" linkLabel="All talks & posters" class="mt-14">
-    <ul>
+  <Section
+    id="publications"
+    title="Selected publications"
+    description={hasCoFirst ? "Papers and preprints. * Equal contribution." : "Papers and preprints."}
+    href="/research#publications"
+    linkLabel="All publications"
+  >
+    <ul class="pubs" role="list">
+      {selectedPapers.map((paper) => <PubItem paper={paper.data} />)}
+    </ul>
+  </Section>
+
+  <Section
+    id="presentations"
+    title="Presentations"
+    description="Talks and posters, the newest first."
+    href="/research#talks"
+    linkLabel="All talks & posters"
+  >
+    <ul role="list">
       {recentTalks.map((talk) => (
         <TalkEntry
           id={talk.id}
@@ -177,9 +456,8 @@ const interests = ["neuroAI", "motor control", "biomechanics", "deep RL", "virtu
     </ul>
   </Section>
 
-  <!-- News -->
-  <Section title="News" class="mt-14">
-    <ul>
+  <Section id="news" title="News">
+    <ul role="list">
       {recentNews.map(async (item) => {
         const { Content } = await render(item);
         return (
@@ -191,6 +469,321 @@ const interests = ["neuroAI", "motor control", "biomechanics", "deep RL", "virtu
     </ul>
   </Section>
 </BaseLayout>
+
+<script>
+  /*
+    The home page's scrolling: the landing, the gallery above it and the page
+    below, and the rail that maps them. CSS scroll-driven animations
+    (global.css) move the photographs where the browser has them (html.sda);
+    otherwise update() below sets the same values from the scroll position,
+    once per frame, except the pull's friction, which a script cannot hold
+    steady.
+  */
+  let navigationType = "push";
+  let swapped = false;
+  document.addEventListener("astro:before-preparation", (event) => {
+    navigationType = (event as Event & { navigationType: string }).navigationType;
+  });
+  document.addEventListener("astro:after-swap", () => (swapped = true));
+
+  const clamp = (x: number) => Math.min(1, Math.max(0, x));
+  /** 1 until a, falling to 0 at b. */
+  const fall = (p: number, a: number, b: number) => 1 - clamp((p - a) / (b - a));
+  /** Where an element starts in the page, ignoring transforms (the pull moves things). */
+  const docTop = (el: HTMLElement) => {
+    let y = 0;
+    for (let node: HTMLElement | null = el; node; node = node.offsetParent as HTMLElement | null) y += node.offsetTop;
+    return y;
+  };
+  /**
+   * How far a spacer is through its exit range (CSS's "exit"): 0 when its top
+   * is at the top of the screen, 1 once its bottom is. Read upward from the
+   * landing, 1 is where the spacer begins and 0 where it is done.
+   */
+  const exitOf = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    return r.height ? clamp(-r.top / r.height) : 1;
+  };
+
+  function setupHome() {
+    const landing = document.getElementById("home");
+    const masthead = document.querySelector<HTMLElement>(".masthead");
+    if (!landing || !masthead) return;
+
+    // Arriving by a link (not back or forward), open at the landing as a fresh load does.
+    if (swapped && navigationType !== "traverse" && !location.hash) {
+      window.scrollTo({ top: landing.offsetTop, behavior: "instant" });
+    }
+
+    // The opening (html.opening; BaseLayout starts it on the first frame): end
+    // it when the rise is done, or at once on any scroll, click or key.
+    const html = document.documentElement;
+    if (html.classList.contains("opening")) {
+      const name = masthead.querySelector<HTMLElement>(".masthead-inner")!;
+      const interrupts = ["wheel", "touchstart", "keydown", "pointerdown"];
+      const finish = () => {
+        html.classList.remove("opening", "opening-play");
+        interrupts.forEach((type) => window.removeEventListener(type, finish));
+      };
+      interrupts.forEach((type) => window.addEventListener(type, finish, { passive: true }));
+      name.addEventListener("transitionend", (e) => {
+        if (e.target === name && e.propertyName === "transform") finish();
+      });
+      setTimeout(finish, 2000);
+    }
+
+    const pull = document.querySelector<HTMLElement>(".pull")!;
+    const hinge = document.querySelector<HTMLElement>(".hinge")!;
+    const wall = document.querySelector<HTMLElement>(".wall-section")!;
+    const firstTile = wall.querySelector<HTMLElement>(".tile[data-first]");
+
+    // The rail: each entry at its share of the page's scroll, the pull between
+    // its top and Home, and a thumb the size of the screen's share of the page.
+    // Placed again whenever the page's height changes.
+    const rail = document.querySelector<HTMLElement>(".rail")!;
+    const track = rail.querySelector<HTMLElement>(".rail-track")!;
+    const entries = [...rail.querySelectorAll<HTMLElement>(".rail-item")]
+      .map((li) => ({ li, link: li.querySelector("a")!, target: document.getElementById(li.dataset.target!)! }))
+      .filter((entry) => entry.target);
+    let maxScroll = 1;
+    const placeRail = () => {
+      maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      for (const entry of entries) {
+        const margin = parseFloat(getComputedStyle(entry.target).scrollMarginTop) || 0;
+        entry.li.style.setProperty("--at", String(clamp((docTop(entry.target) - margin) / maxScroll)));
+      }
+      rail.style.setProperty("--pull-from", String(clamp(docTop(pull) / maxScroll)));
+      rail.style.setProperty("--pull-to", String(clamp(docTop(landing) / maxScroll)));
+      const share = window.innerHeight / document.documentElement.scrollHeight;
+      rail.style.setProperty("--thumb-h", `${Math.max(20, track.clientHeight * share)}px`);
+    };
+    const resized = new ResizeObserver(() => {
+      placeRail();
+      onScroll();
+    });
+    resized.observe(document.body);
+    placeRail();
+
+    // The rail is the page's scrollbar (the browser's own is hidden here): drag
+    // the thumb, or press the track, to move through the page.
+    const thumb = rail.querySelector<HTMLElement>(".rail-thumb")!;
+    let dragging = false;
+    thumb.addEventListener("pointerdown", (down) => {
+      down.preventDefault();
+      thumb.setPointerCapture(down.pointerId);
+      dragging = true;
+      rail.classList.add("is-dragging");
+      const fromY = down.clientY;
+      const fromScroll = window.scrollY;
+      const room = Math.max(1, track.clientHeight - thumb.offsetHeight);
+      const move = (e: PointerEvent) =>
+        window.scrollTo({ top: fromScroll + ((e.clientY - fromY) * maxScroll) / room, behavior: "instant" });
+      const up = () => {
+        dragging = false;
+        rail.classList.remove("is-dragging");
+        thumb.removeEventListener("pointermove", move);
+        thumb.removeEventListener("pointerup", up);
+        thumb.removeEventListener("pointercancel", up);
+      };
+      thumb.addEventListener("pointermove", move);
+      thumb.addEventListener("pointerup", up);
+      thumb.addEventListener("pointercancel", up);
+    });
+    track.addEventListener("click", (e) => {
+      if ((e.target as HTMLElement).closest("a, .rail-thumb")) return;
+      const r = track.getBoundingClientRect();
+      window.scrollTo({ top: clamp((e.clientY - r.top) / r.height) * maxScroll - window.innerHeight / 2, behavior: "smooth" });
+    });
+
+    // Stopping partway through the pull springs the page back to the landing,
+    // which empties the pull's line: it takes a deliberate scroll to go on.
+    const inPull = () => {
+      const l = landing.getBoundingClientRect();
+      const p = pull.getBoundingClientRect();
+      return l.top > 2 && p.top <= 0 && p.bottom > 0;
+    };
+    let settle = 0;
+    const springBack = () => {
+      clearTimeout(settle);
+      settle = window.setTimeout(() => {
+        if (inPull() && !dragging && !html.classList.contains("opening") && !story.open) {
+          window.scrollTo({ top: landing.offsetTop, behavior: "smooth" });
+        }
+      }, 260);
+    };
+    const scrollEnd = "onscrollend" in window;
+    if (scrollEnd) window.addEventListener("scrollend", springBack);
+
+    // The stories: one per photograph, opened from its tile.
+    const story = document.querySelector<HTMLDialogElement>("[data-story]")!;
+    const storyItems = [...story.querySelectorAll<HTMLElement>("[data-story-item]")];
+    const storyCount = story.querySelector<HTMLElement>("[data-story-count]")!;
+    let storyAt = 0;
+    const showStory = (i: number) => {
+      storyAt = (i + storyItems.length) % storyItems.length;
+      storyItems.forEach((item, j) => (item.hidden = j !== storyAt));
+      story.setAttribute("aria-labelledby", storyItems[storyAt].getAttribute("aria-labelledby")!);
+      storyCount.textContent = `${storyAt + 1} / ${storyItems.length}`;
+    };
+    wall.addEventListener("click", (e) => {
+      const tile = (e.target as HTMLElement).closest<HTMLElement>("[data-story-open]");
+      if (!tile) return;
+      showStory(storyItems.findIndex((item) => item.dataset.storyItem === tile.dataset.storyOpen));
+      story.showModal();
+    });
+    story.addEventListener("click", (e) => {
+      const target = e.target as HTMLElement;
+      const step = target.closest<HTMLElement>("[data-story-step]");
+      if (step) showStory(storyAt + Number(step.dataset.storyStep));
+      else if (target.closest("[data-story-close]") || target === story) story.close();
+    });
+    story.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") showStory(storyAt + 1);
+      if (e.key === "ArrowLeft") showStory(storyAt - 1);
+    });
+
+    const root = document.documentElement.classList;
+    const motion = root.contains("motion");
+    const script = motion && !root.contains("sda");
+    const photo = masthead.querySelector<HTMLElement>(".masthead-photo")!;
+    const frame = masthead.querySelector<HTMLElement>(".masthead-frame")!;
+    const banner = masthead.querySelector<HTMLElement>(".banner")!;
+    const bannerFrame = masthead.querySelector<HTMLElement>(".banner-frame")!;
+    const images = masthead.querySelectorAll<HTMLElement>(".masthead-img");
+    const softs = masthead.querySelectorAll<HTMLElement>(".masthead-img--soft");
+    const inner = masthead.querySelector<HTMLElement>(".masthead-inner")!;
+    const mastheadCaption = masthead.querySelector<HTMLElement>(".masthead-caption")!;
+    const sheet = document.querySelector<HTMLElement>(".sheet")!;
+    const portrait = document.querySelector<HTMLElement>(".intro-photo")!;
+    const pullFill = rail.querySelector<HTMLElement>(".rail-pull-fill")!;
+    const cue = document.querySelector<HTMLElement>(".pull-cue")!;
+    const cueCard = cue.querySelector<HTMLElement>(".pull-cue-card")!;
+    const cueFill = cue.querySelector<HTMLElement>(".pull-cue-fill")!;
+
+    /**
+     * Into the wall: as the wall comes down from the top, the full-screen photo
+     * shrinks into the wall's first tile, over about half a screen of
+     * scrolling. The photo is mapped "cover" into a box that moves from the
+     * whole screen to the tile, and clipped to that box, so its crop eases from
+     * the screen's shape to a square. Then the tile itself takes over.
+     */
+    const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+    const intoWall = () => {
+      const u = wall.getBoundingClientRect().bottom;
+      if (!motion || !firstTile || u <= 0) {
+        photo.style.removeProperty("transform");
+        photo.style.removeProperty("clip-path");
+        photo.style.removeProperty("z-index");
+        photo.style.removeProperty("visibility");
+        photo.classList.remove("is-flying");
+        firstTile?.classList.remove("is-waiting");
+        return;
+      }
+      // Over 60% of a screen, or less if the wall is short, so it always lands.
+      const t = clamp(u / Math.min(window.innerHeight * 0.6, wall.offsetHeight - 2));
+      const p = ease(t);
+      const W = photo.clientWidth;
+      const H = photo.clientHeight;
+      const r = firstTile.getBoundingClientRect();
+      const x = r.left * p;
+      const y = r.top * p;
+      const w = W + (r.width - W) * p;
+      const h = H + (r.height - H) * p;
+      const s = Math.max(w / W, h / H);
+      photo.style.transformOrigin = "0 0";
+      photo.style.transform = `translate(${x + w / 2 - (W * s) / 2}px, ${y + h / 2 - (H * s) / 2}px) scale(${s})`;
+      const ix = (W - w / s) / 2;
+      const iy = (H - h / s) / 2;
+      photo.style.clipPath = `inset(${iy}px ${ix}px round ${3 / s}px)`;
+      photo.style.zIndex = "30";
+      photo.style.visibility = t >= 1 ? "hidden" : "visible";
+      photo.classList.add("is-flying");
+      firstTile.classList.toggle("is-waiting", t < 1);
+    };
+
+    let queued = false;
+    let current: HTMLElement | undefined;
+    const update = () => {
+      queued = false;
+      const l = landing.getBoundingClientRect();
+      const progress = clamp(window.scrollY / maxScroll);
+
+      // Where the reader is: at the landing, pulling, in the photographs or on the page.
+      const p = pull.getBoundingClientRect();
+      const state =
+        Math.abs(l.top) < 2 ? "landing" : l.top > 0 && p.top <= 0 && p.bottom > 0 ? "pull" : l.top > 0 ? "gallery" : "page";
+      rail.dataset.state = state;
+      // Photography mode: the menu tucks away and shows when the pointer nears the top.
+      html.classList.toggle("photo-mode", state === "gallery");
+      // The rail's current entry: the last one the reader has reached.
+      const reached = entries.filter((entry) => parseFloat(entry.li.style.getPropertyValue("--at")) <= progress + 0.003);
+      const link = reached[reached.length - 1]?.link;
+      if (link !== current) {
+        current?.removeAttribute("aria-current");
+        link?.setAttribute("aria-current", "true");
+        current = link;
+      }
+      intoWall();
+      if (!script) return;
+
+      // The same keyframes as global.css.
+      thumb.style.setProperty("--progress", String(progress));
+      const pulled = 1 - exitOf(pull);
+      pullFill.style.setProperty("--pull", String(pulled));
+      cueFill.style.setProperty("--pull", String(pulled));
+      cue.style.opacity = String(l.top > 0 ? clamp(pulled / 0.1) : 0);
+      // Up: the hinge settles the photo and fades the name (1 where it begins, 0 at full screen).
+      const h = exitOf(hinge);
+      const stage = photo.clientHeight;
+      const raise = parseFloat(getComputedStyle(photo).getPropertyValue("--raise")) || 0;
+      const settle = -raise * (stage - masthead.offsetHeight) * h;
+      inner.style.opacity = portrait.style.opacity = String(clamp((h - 0.4) / 0.6));
+      mastheadCaption.style.opacity = String(fall(h, 0, 0.35));
+      cueCard.style.opacity = String(clamp((h - 0.7) / 0.3));
+      // Down: the landing's exit enlarges, blurs and dissolves the photo, and softens the page's edge.
+      const exit = clamp(-l.top / l.height);
+      frame.style.translate = bannerFrame.style.translate = `0 ${settle}px`;
+      frame.style.opacity = String(fall(exit, 0.3, 1));
+      frame.style.visibility = exit >= 1 ? "hidden" : "visible";
+      images.forEach((img) => (img.style.scale = String(1 + 0.16 * exit)));
+      // The banner's picture glides up to the ridge (--banner-shift, in lvh).
+      const shift = (parseFloat(getComputedStyle(banner).getPropertyValue("--banner-shift")) / 100) * stage;
+      banner.querySelectorAll<HTMLElement>(".masthead-img").forEach((img) => (img.style.translate = `0 ${-shift * exit}px`));
+      softs.forEach((soft) => (soft.style.opacity = String(clamp(exit / 0.6))));
+      // The banner: from the landing down only, its foot fading only until it is the bar.
+      banner.style.visibility = l.top <= 1 ? "visible" : "hidden";
+      banner.style.setProperty("--banner-fade", `${28 * (1 - clamp((exit - 0.5) / 0.5))}px`);
+      sheet.style.setProperty("--soften", String(clamp(exit / 0.7)));
+      photo.style.setProperty("--tint", String(clamp(exit / 0.6)));
+    };
+    let idle = 0;
+    function onScroll() {
+      if (!scrollEnd) {
+        clearTimeout(idle);
+        idle = window.setTimeout(springBack, 140);
+      }
+      if (!queued) {
+        queued = true;
+        requestAnimationFrame(update);
+      }
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    document.addEventListener(
+      "astro:before-swap",
+      () => {
+        window.removeEventListener("scroll", onScroll);
+        window.removeEventListener("resize", onScroll);
+        window.removeEventListener("scrollend", springBack);
+        html.classList.remove("photo-mode");
+        resized.disconnect();
+      },
+      { once: true },
+    );
+    update();
+  }
+  document.addEventListener("astro:page-load", setupHome);
+</script>
 
 <script is:inline>
   // One listener on the document, so it keeps working after client-side navigation.
