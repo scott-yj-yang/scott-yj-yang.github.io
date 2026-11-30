@@ -21,14 +21,15 @@
 */
 @theme static {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  /* The Chinese name under the English one. */
-  --font-zh: "LXGW WenKai TC", "Kaiti SC", "STKaiti", "KaiTi", serif;
 
   --color-paper: #fcfcfd;
   --color-ink: #121820;
   --color-muted: #4a5266;
   --color-faint: #687083;
   --color-rule: #e1e4eb;
+  /* A firmer rule, for hover borders; and a recessed fill, for hover and panels. */
+  --color-rule-strong: #c7cdda;
+  --color-sunk: #f1f3f8;
   --color-sky: #e8eefb;
 
   --color-accent: #24305c;
@@ -43,6 +44,8 @@
   --color-muted: #a7afbf;
   --color-faint: #8790a2;
   --color-rule: #222a38;
+  --color-rule-strong: #343e52;
+  --color-sunk: #131a25;
   --color-sky: #141c2b;
 
   --color-accent: #a9bcf0;
@@ -65,6 +68,30 @@
   body {
     background-color: var(--color-paper);
     color: var(--color-ink);
+    /* The lab site's measure: 16 px on a phone to 17.5 px on a wide screen. */
+    font-size: clamp(1rem, 0.96rem + 0.2vw, 1.0938rem);
+    line-height: 1.6;
+  }
+
+  /* Headings: 600 is the heaviest weight anywhere; there is no bold 700. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 600;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Smooth only for in-page jumps a reader clicks (the link has focus), not for a
+     deep link arriving from elsewhere, which should land at once. */
+  @media (prefers-reduced-motion: no-preference) {
+    html:focus-within {
+      scroll-behavior: smooth;
+    }
   }
 
   a {
@@ -262,9 +289,14 @@
   whatever sits on it (the masthead text, and the header on the home page).
   A soft veil of sky colour behind the name keeps it legible. The photo keeps
   a clean lower edge; the portrait stands on it (see .intro). Only the name
-  goes on the photo: the ridge climbs from the left, and longer
-  text would run into it. On a phone the crop moves to the photo's left edge,
-  where the sky runs deepest.
+  goes on the photo: the ridge climbs from the left, and longer text would
+  run into it. The crop takes a little off the top of the photo and more off
+  the bottom; on a phone it moves to the photo's left edge, where the sky
+  runs deepest.
+
+  Scrolling down does not push the photo away, and scrolling up opens it into
+  the photography above: see "With motion" below. With reduced motion, the
+  photo scrolls away as usual.
 */
 .on-photo {
   --color-ink: #121820;
@@ -274,37 +306,78 @@
   --color-rule: transparent;
 }
 
+/* The band's height. The hinge above the landing is the rest of the screen. */
+:root {
+  --masthead-h: 30rem;
+}
+@media (min-width: 768px) {
+  :root { --masthead-h: clamp(28rem, 56vh, 36rem); }
+}
+
+.landing {
+  position: relative;
+  /* The veil behind the name may reach past the screen's edge; clip it. */
+  overflow-x: clip;
+  /* Chromium opens the page here; a script in BaseLayout does elsewhere. */
+  scroll-initial-target: nearest;
+  /* The landing's place on screen drives the photo, the name and the header. */
+  view-timeline: --landing block;
+}
+
 .masthead {
   --masthead-sky: #c3cdeb;
   position: relative;
-  height: 36rem;
+  height: var(--masthead-h);
+}
+.masthead-photo {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--masthead-h);
   overflow: hidden;
   /* The sky's colour, while the photo loads. */
   background: var(--masthead-sky);
 }
-.masthead-photo {
+.masthead-frame {
   position: absolute;
   inset: 0;
-}
-.masthead-photo::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: radial-gradient(ellipse 80% 45% at 20% 24%, color-mix(in srgb, var(--masthead-sky) 55%, transparent), transparent 75%);
 }
 .masthead-img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: 6% 0%;
+  transform-origin: 50% 40%;
 }
+/* The same photo, blurred once; it fades in over the sharp one. */
+.masthead-img--soft {
+  filter: blur(22px);
+  opacity: 0;
+}
+/* The photo's caption shows only once it fills the screen, as a gallery plate. */
+.masthead-caption {
+  display: none;
+}
+/* On the same left edge as the header and the page (.wrap). */
 .masthead-inner {
   position: relative;
   z-index: 2;
-  max-width: 76rem;
+  max-width: var(--max);
   margin-inline: auto;
-  padding: 7.25rem 1.5rem 0;
+  padding: 6rem var(--gutter) 0;
+}
+/* A soft veil of sky colour behind the name, to keep it legible on the photo. */
+.masthead-inner::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 3rem;
+  bottom: -1rem;
+  left: -8rem;
+  width: 52rem;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--masthead-sky) 50%, transparent), transparent);
+  pointer-events: none;
 }
 
 /*
@@ -322,30 +395,26 @@
 }
 
 /*
-  The Chinese name, set under the English one: each pinyin syllable of the
-  name is an inline block (.name-syllable) that carries its character in
-  data-zh, drawn centred under it. The blocks' bottom padding makes room for
-  the characters, line by line, so they stay under their syllables even when
-  the name wraps on a phone. The characters are decoration to screen readers
-  (the empty alt text after the slash); a visually hidden line reads the name.
+  The Chinese name, under the English one, in my own hand: each pinyin
+  syllable of the name is an inline block (.name-syllable) holding its
+  character as an SVG (src/assets/name/, cut from my handwriting by
+  scripts/handwritten-name.py), centred under it. The blocks' bottom padding
+  makes room for the characters, line by line, so they stay under their
+  syllables even when the name wraps on a phone. The drawings are hidden from
+  screen readers; a visually hidden line reads the name.
 */
 .name-syllable {
   position: relative;
   display: inline-block;
   padding-bottom: calc(var(--size-zh) * 1.4);
 }
-.name-syllable::after {
-  content: attr(data-zh);
-  content: attr(data-zh) / "";
+.name-syllable .hand {
   position: absolute;
   bottom: 0;
   left: 50%;
-  transform: translateX(-50%);
-  font-family: var(--font-zh);
-  font-size: var(--size-zh);
-  font-weight: 400;
-  line-height: 1.2;
-  letter-spacing: 0;
+  translate: -50% 0;
+  width: auto;
+  height: calc(var(--size-zh) * 1.3);
   color: var(--color-ink);
 }
 
@@ -353,29 +422,619 @@
   .masthead-inner { padding-top: 6.5rem; }
 }
 @media (min-width: 768px) {
-  .masthead { height: clamp(32rem, 68vh, 46rem); }
-  .masthead-photo::before {
-    background: radial-gradient(ellipse 55% 55% at 14% 30%, color-mix(in srgb, var(--masthead-sky) 55%, transparent), transparent 72%);
-  }
-  .masthead-img { object-position: 50% 28%; }
+  .masthead-img { object-position: 50% 30%; }
 }
+
+/*
+  With motion (html.motion; see BaseLayout), the photo is pinned behind the
+  page at full screen, raised so the band shows the ridge, over a pale sky
+  tint (--color-sky). Going each way from the landing:
+
+    Down (the landing's exit range, --landing): the photo enlarges, blurs (a
+      pre-blurred copy fading in, not an animated filter) and dissolves into
+      the tint; the page slides up over it, its top carrying the same tint
+      (.sheet), and the edge between them softens into a gradient as it goes.
+      So the photo melts into the page instead of fading onto white.
+
+    Up, first the pull (the .pull spacer's range, --pull): half a screen of
+      scrolling in which the page moves at only a fraction of the pace (it is
+      translated back by the rest), like pulling against a spring. The rail's
+      pull segment fills as it goes. Stopping short and scrolling back down
+      returns to the landing; nothing else has changed.
+
+    Up, then the hinge (the .hinge spacer's range, --hinge): the page slides
+      down to reveal more of the pinned photo, which settles to fill the
+      screen; the name and the menu fade out, the caption fades in. It is now
+      the gallery's first plate.
+
+  The pull and hinge spacers are in the gallery, not around the elements they
+  move, so body.has-masthead lifts their timelines to page scope
+  (timeline-scope). Only transform and opacity change, so the browser runs it
+  in step with the scroll, off the main thread. With html.sda, CSS animates
+  all of it; otherwise index.astro's script does what it can (all but the
+  pull's friction, which only CSS can hold steady).
+*/
+:root {
+  /* How far to scroll up from the landing before the gallery opens. */
+  --pull-length: 50vh;
+  /* The share of that scroll the page actually moves: the lower, the stiffer. */
+  --pull-give: 0.12;
+}
+.has-masthead {
+  timeline-scope: --landing, --pull, --hinge;
+}
+
+.motion .masthead-photo {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100lvh;
+  z-index: -1;
+}
+/*
+  What the photo dissolves into on the way down: the page's own sky tint, so
+  they meet without a seam. It fades in under the photo as the photo goes;
+  at rest the stage keeps the light sky colour, which the name is set for.
+*/
+.motion .masthead-photo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--color-sky);
+  opacity: var(--tint, 0);
+}
+/*
+  How far the photo sits raised at the landing, as a share of the screen below
+  the band, so the band shows the ridge rather than only sky. A phone crops the
+  landscape narrowly and tall, which already puts the lit peak just right of
+  the name, so it does not rise there.
+*/
+.motion {
+  --raise: 0;
+}
+@media (min-width: 768px) {
+  .motion { --raise: 0.28; }
+}
+.motion .masthead-frame {
+  translate: 0 calc((100lvh - var(--masthead-h)) * var(--raise) * -1);
+}
+.motion .masthead-img {
+  object-position: 70% 40%;
+}
+@media (min-width: 768px) {
+  .motion .masthead-img { object-position: 50% 40%; }
+}
+.motion .masthead-caption {
+  display: block;
+  opacity: 0;
+  /* Bottom right: the portrait rises at the bottom left as the page returns. */
+  left: auto;
+  right: 3rem;
+  text-align: right;
+}
+
+.motion .pull {
+  height: var(--pull-length);
+  view-timeline: --pull block;
+}
+.motion .hinge {
+  /* The rest of the way to a full screen, after the little the pull moved the page. */
+  height: calc(100lvh - var(--masthead-h) - var(--pull-length) * var(--pull-give));
+  view-timeline: --hinge block;
+}
+
+/* Hinge (up): the photo settles to fill the screen and dissolves on the way down. */
+.sda .masthead-frame {
+  animation:
+    masthead-settle linear both,
+    masthead-dissolve linear both;
+  animation-timeline: --hinge, --landing;
+  animation-range: exit 0% exit 100%, exit 0% exit 100%;
+}
+.sda .masthead-photo::before {
+  animation: masthead-tint linear both;
+  animation-timeline: --landing;
+  animation-range: exit 0% exit 60%;
+}
+.sda .masthead-img {
+  animation: masthead-zoom linear both;
+  animation-timeline: --landing;
+  animation-range: exit 0% exit 100%;
+}
+.sda .masthead-img--soft {
+  animation:
+    masthead-zoom linear both,
+    masthead-soften linear both;
+  animation-timeline: --landing, --landing;
+  animation-range: exit 0% exit 100%, exit 0% exit 100%;
+}
+/* (Doubled class: it is also a .plate-caption, whose own animation must not win.) */
+.sda .masthead-caption.plate-caption {
+  animation: masthead-caption linear both;
+  animation-timeline: --hinge;
+  animation-range: exit 0% exit 100%;
+}
+/* The pull holds the page nearly still; the hinge fades the name and menu. */
+.sda .masthead-inner {
+  animation:
+    page-hold linear both,
+    masthead-name linear both;
+  animation-timeline: --pull, --hinge;
+  animation-range: exit 0% exit 100%, exit 0% exit 100%;
+}
+/* The header is pinned (see the banner), so it does not ride the pull; it only fades. */
+.sda .landing > header {
+  animation: masthead-name linear both;
+  animation-timeline: --hinge;
+  animation-range: exit 0% exit 100%;
+}
+.sda .sheet {
+  animation: page-hold linear both;
+  animation-timeline: --pull;
+  animation-range: exit 0% exit 100%;
+}
+/* The portrait leaves with the name, so the full-screen photo stands alone. */
+.sda .intro-photo {
+  animation: masthead-name linear both;
+  animation-timeline: --hinge;
+  animation-range: exit 0% exit 100%;
+}
+.sda .sheet::before {
+  animation: sheet-soften linear both;
+  animation-timeline: --landing;
+  animation-range: exit 0% exit 70%;
+}
+@keyframes page-hold {
+  from { translate: 0 calc(var(--pull-length) * (var(--pull-give) - 1)); }
+  to { translate: 0 0; }
+}
+@keyframes masthead-settle {
+  from { translate: 0 0; }
+  to { translate: 0 calc((100lvh - var(--masthead-h)) * var(--raise) * -1); }
+}
+@keyframes masthead-name {
+  0%, 40% { opacity: 0; visibility: hidden; }
+  100% { opacity: 1; }
+}
+@keyframes masthead-caption {
+  from { opacity: 1; }
+  35%, to { opacity: 0; }
+}
+@keyframes masthead-zoom {
+  to { scale: 1.16; }
+}
+@keyframes masthead-soften {
+  60%, 100% { opacity: 1; }
+}
+@keyframes masthead-dissolve {
+  0%, 30% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+@keyframes masthead-tint {
+  to { opacity: 1; }
+}
+@keyframes sheet-soften {
+  to { scale: 1 1; }
+}
+
+/*
+  The page that slides up over the pinned photo. Its top carries the photo's
+  sky tint, easing to the page colour over most of a screen. With motion, a
+  gradient above its edge (scaled to nothing at the landing, so the edge
+  starts crisp) grows as the page rises, so the photo and the page meet
+  softly.
+*/
+.sheet {
+  position: relative;
+  z-index: 1;
+  background: linear-gradient(var(--color-sky), var(--color-paper) 85vh) var(--color-paper);
+}
+.motion .sheet::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 14vh;
+  background: linear-gradient(transparent, var(--color-sky));
+  transform-origin: bottom;
+  scale: 1 var(--soften, 0);
+  pointer-events: none;
+}
+
+/*
+  Photography: above the landing on screen, last in the page's source (so
+  screen readers and search engines meet the name and the research first).
+  The body is a flex column and the gallery takes the first place in it; the
+  gallery itself runs bottom to top, so its source order (pull, hinge, plates,
+  end card) reads upward from the landing.
+
+  Without motion, each photograph is simply a screen-high figure. With
+  motion, each plate is a stretch of scrolling (170% of the screen) whose
+  photograph is pinned behind the page; going up, it fades in over the one
+  before across the plate's lower edge (its exit range, read in reverse),
+  holds, and drifts a little larger.
+*/
+.has-masthead {
+  display: flex;
+  flex-direction: column;
+}
+.gallery {
+  order: -1;
+  display: flex;
+  flex-direction: column-reverse;
+  background: #0c1119;
+}
+.motion .gallery {
+  background: none;
+}
+
+.plate-layer {
+  position: relative;
+  height: 100svh;
+  margin: 0;
+  overflow: hidden;
+  background: #0c1119;
+}
+.plate-backdrop,
+.plate-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* Behind a photo that does not fill the screen, a dimmed, blurred copy of it. */
+.plate-backdrop {
+  object-fit: cover;
+  filter: blur(32px) brightness(0.6);
+  scale: 1.15;
+}
+.plate-img {
+  object-fit: contain;
+}
+/* A photo fills the screen when its shape matches; otherwise it sits whole on its backdrop. */
+@media (orientation: landscape) {
+  .plate--wide .plate-img { object-fit: cover; }
+}
+@media (orientation: portrait) {
+  .plate--upright .plate-img { object-fit: cover; }
+}
+.plate-caption {
+  position: absolute;
+  left: 1.5rem;
+  /* Clear of the rail at the right edge. */
+  right: 3rem;
+  bottom: 1.25rem;
+  z-index: 1;
+  margin: 0;
+  font-size: 0.875rem;
+  color: #fff;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.6);
+}
+
+
+.motion .plate {
+  height: 170lvh;
+  view-timeline: --plate block;
+}
+.motion .plate-layer {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100lvh;
+  z-index: -1;
+}
+/* A photograph loads once the reader is near it (index.astro adds .is-near). */
+.motion .plate:not(.is-near) .plate-layer {
+  display: none;
+}
+.sda .plate-layer {
+  animation: plate-fade linear both;
+  animation-timeline: --plate;
+  animation-range: exit 0% exit 100%;
+}
+.sda .plate-img {
+  animation: plate-drift linear both;
+  animation-timeline: --plate;
+  animation-range: cover 0% cover 100%;
+}
+.sda .plate-caption {
+  animation: plate-caption linear both;
+  animation-timeline: --plate;
+  animation-range: exit 0% exit 100%;
+}
+@keyframes plate-fade {
+  0%, 25% { opacity: 1; }
+  75%, 100% { opacity: 0; visibility: hidden; }
+}
+@keyframes plate-drift {
+  from { scale: 1; }
+  to { scale: 1.06; }
+}
+@keyframes plate-caption {
+  0%, 15% { opacity: 1; }
+  45%, 100% { opacity: 0; }
+}
+
+/* The top of the gallery: its title and an index of the photographs. */
+.gallery-end {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: 6rem 1.5rem;
+  background: #0c1119;
+  color: #e8ecf4;
+}
+.gallery-end-inner {
+  width: min(100%, 30rem);
+}
+.gallery-end .section-label {
+  color: #8790a2;
+}
+.gallery-index {
+  margin-top: 1.5rem;
+  border-top: 1px solid #222a38;
+}
+.gallery-index a {
+  display: grid;
+  grid-template-columns: 2.5rem 1fr auto;
+  gap: 1rem;
+  align-items: baseline;
+  padding: 0.875rem 0;
+  border-bottom: 1px solid #222a38;
+  text-decoration: none;
+}
+.gallery-index a:hover { color: #ff8a63; }
+.gallery-index-number,
+.gallery-index-meta {
+  font-size: 0.875rem;
+  color: #8790a2;
+}
+.gallery-back {
+  display: inline-block;
+  margin-top: 2rem;
+  font-size: 0.875rem;
+  color: #a9bcf0;
+}
+.gallery-back:hover { color: #ff8a63; }
+
+/*
+  The rail: a table of contents down the right edge that is also a map of the
+  whole page. Each entry sits at the share of the page's scroll where its
+  section reaches the top of the screen (--at, set by index.astro), so the
+  photographs gather above Home and the research below it; the orange thumb
+  is the reader's own place, moved by the scroll itself where CSS can
+  (scroll-driven), by the script elsewhere. Labels show on hover or focus.
+
+  Just above Home, the pull segment marks the stretch to scroll through before
+  the gallery opens. At the landing a small light drifts up it and a quiet
+  "Photography ↑" sits beside it, inviting the reader up; as they pull, it
+  fills.
+*/
+.rail {
+  --rail-h: min(56vh, 30rem);
+  position: fixed;
+  top: 50%;
+  right: 0.5rem;
+  z-index: 40;
+  translate: 0 -50%;
+}
+.rail-track {
+  position: relative;
+  width: 1.25rem;
+  height: var(--rail-h);
+}
+/* A frosted backing, so the rail reads over the photographs and the page alike. */
+.rail-track::before {
+  content: "";
+  position: absolute;
+  inset: -0.75rem 0;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-paper) 55%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ink) 8%, transparent);
+}
+.rail-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: color-mix(in srgb, var(--color-ink) 22%, transparent);
+}
+.rail ol {
+  position: absolute;
+  inset: 0;
+}
+.rail-item {
+  position: absolute;
+  right: 0;
+  left: 0;
+  top: calc(var(--at, 0) * 100%);
+  translate: 0 -50%;
+}
+.rail-item a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1rem;
+  text-decoration: none;
+}
+.rail-tick {
+  display: block;
+  width: 0.5rem;
+  height: 1.5px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--color-ink) 55%, transparent);
+  transition: background-color 150ms ease, width 150ms ease;
+}
+.rail-item--photo .rail-tick,
+.rail-item--index .rail-tick {
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+}
+.rail-item--home .rail-tick {
+  width: 0.75rem;
+  height: 2px;
+  background: var(--color-accent);
+}
+.rail-item a:hover .rail-tick,
+.rail-item a[aria-current="true"] .rail-tick {
+  background: var(--color-glow);
+}
+.rail-label {
+  position: absolute;
+  right: calc(100% + 0.5rem);
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.375rem;
+  background: color-mix(in srgb, var(--color-paper) 80%, transparent);
+  backdrop-filter: blur(8px);
+  font-size: 0.75rem;
+  line-height: 1.2rem;
+  white-space: nowrap;
+  color: var(--color-ink);
+  opacity: 0;
+  translate: 0.25rem 0;
+  pointer-events: none;
+  transition: opacity 150ms ease, translate 150ms ease;
+}
+@media (hover: hover) {
+  .rail:hover .rail-label,
+  .rail:focus-within .rail-label {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.rail-item a:focus-visible .rail-label {
+  opacity: 1;
+  translate: 0 0;
+}
+.rail-thumb {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 3px;
+  height: 1.25rem;
+  margin-left: -1.5px;
+  border-radius: 9999px;
+  background: var(--color-glow);
+  translate: 0 calc(var(--progress, 0) * var(--rail-h) - 50%);
+  pointer-events: none;
+}
+.sda .rail-thumb {
+  animation: rail-thumb linear both;
+  animation-timeline: scroll(root block);
+}
+@keyframes rail-thumb {
+  from { translate: 0 -50%; }
+  to { translate: 0 calc(var(--rail-h) - 50%); }
+}
+
+/* The pull segment, between the top of the pull and Home. */
+.rail-pull {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: calc(var(--pull-from, 0) * 100%);
+  height: calc((var(--pull-to, 0) - var(--pull-from, 0)) * 100%);
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-glow) 22%, transparent);
+}
+.motion .rail-pull {
+  display: block;
+}
+.rail-pull-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-glow);
+  transform-origin: bottom;
+  scale: 1 var(--pull, 0);
+}
+.sda .rail-pull-fill {
+  animation: rail-pull linear both;
+  animation-timeline: --pull;
+  animation-range: exit 0% exit 100%;
+}
+@keyframes rail-pull {
+  from { scale: 1 1; }
+  to { scale: 1 0; }
+}
+/* At the landing: a small light drifting up the pull segment. */
+.rail-pull::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 9999px;
+  background: var(--color-glow);
+  box-shadow: 0 0 6px var(--color-glow);
+  opacity: 0;
+}
+.motion .rail[data-state="landing"] .rail-pull::after {
+  animation: rail-drift 2.8s ease-in-out infinite;
+}
+@keyframes rail-drift {
+  0% { bottom: 0; opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 0.8; }
+  100% { bottom: 100%; opacity: 0; }
+}
+/* The invitation beside it. */
+.rail-cue {
+  position: absolute;
+  right: calc(100% + 0.5rem);
+  top: calc(var(--pull-from, 0) * var(--rail-h));
+  translate: 0 -50%;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  color: var(--color-faint);
+  text-decoration: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
+.motion .rail[data-state="landing"] .rail-cue,
+.motion .rail[data-state="pull"] .rail-cue {
+  opacity: 0.85;
+  pointer-events: auto;
+}
+.rail-cue:hover { color: var(--color-glow-ink); }
+/* Hovering the rail shows every label, so the invitation steps aside. */
+@media (hover: hover) {
+  .motion .rail[data-state]:hover .rail-cue { opacity: 0; }
+}
+/* On a phone, the rail is slimmer and the invitation shorter. */
+@media (max-width: 639px) {
+  .rail { right: 0.25rem; --rail-h: min(46vh, 22rem); }
+  .rail-track { width: 1rem; }
+  /* No room beside the rail for words; the drifting light invites on its own. */
+  .rail-cue { display: none; }
+  .rail-label { display: none; }
+}
+
+
 
 /*
   Intro under the masthead: the portrait stands on the photo's lower edge,
   half above it and half below. Beside it, the headline
   and a few lines on the work. The margins below put the portrait's middle on
-  the masthead's edge: half the portrait's height, plus main's top padding.
+  the masthead's edge: half the portrait's height.
 */
 .intro {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem 2.5rem;
+  gap: 1.5rem 3rem;
+  padding-bottom: var(--space);
 }
+/* Half the portrait's height above the photo's edge: the negative margin is half its width (it is square). */
 .intro-photo {
   position: relative;
   z-index: 2;
   width: min(100%, 20rem);
-  margin-top: -13rem;
+  margin-top: -10rem;
 }
 .intro-photo .portrait-button {
   width: 100%;
@@ -405,24 +1064,18 @@
   color: var(--color-muted);
   text-wrap: pretty;
 }
-@media (min-width: 640px) {
-  .intro-photo { margin-top: -14rem; }
-}
 @media (min-width: 768px) {
   .intro {
     grid-template-columns: 19rem minmax(0, 1fr);
     align-items: start;
+    column-gap: clamp(2rem, 4vw, 4rem);
   }
-  .intro-photo { width: 100%; margin-top: -13.5rem; }
-  .intro-text { padding-top: 1rem; }
+  .intro-photo { width: 100%; margin-top: -9.5rem; }
+  .intro-text { padding-top: 2.25rem; max-width: 44rem; }
 }
 @media (min-width: 1100px) {
-  /* Wider than the column below it, so the portrait can grow. */
-  .intro {
-    margin-inline: -4rem;
-    grid-template-columns: 25rem minmax(0, 1fr);
-  }
-  .intro-photo { margin-top: -16.5rem; }
+  .intro { grid-template-columns: 25rem minmax(0, 1fr); }
+  .intro-photo { margin-top: -12.5rem; }
 }
 
 /* A section's lead heading. */
@@ -433,3 +1086,917 @@
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
+
+/*
+  ─────────────────────────────────────────────────────────────────────────────
+  Structure, after talmolab.org (github.com/talmolab/lab-website): one wide
+  container, and one recurring section shape, the ledger: a narrow column that
+  names a section (sticky on wide screens) beside the wide column that holds
+  it, sections parted by hairlines. Colours and type are this site's own; the
+  scale, the spacing and the patterns are the lab's.
+  ─────────────────────────────────────────────────────────────────────────────
+*/
+:root {
+  --max: 1280px;
+  --gutter: clamp(16px, 4vw, 48px);
+  --space: clamp(48px, 6vw, 88px);
+}
+.wrap {
+  width: 100%;
+  max-width: var(--max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* Type scale. */
+.title {
+  font-size: clamp(2.25rem, 1.55rem + 2.6vw, 3.5rem);
+  line-height: 1.04;
+  letter-spacing: -0.026em;
+}
+.h2,
+.ledger-head h2 {
+  font-size: clamp(1.375rem, 1.15rem + 0.8vw, 1.75rem);
+  line-height: 1.2;
+  letter-spacing: -0.016em;
+}
+.h3 {
+  font-size: 1.1875rem;
+  line-height: 1.3;
+  letter-spacing: -0.008em;
+}
+.lede {
+  font-size: clamp(1.125rem, 1.02rem + 0.45vw, 1.375rem);
+  line-height: 1.5;
+}
+/* Small metadata: dates, counts, venues. Figures line up in columns. */
+.meta {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* "All research", "Read the overview": the one way the site says there is more. */
+.more {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4em;
+  width: fit-content;
+  font-weight: 600;
+  color: var(--color-accent);
+  text-decoration: none;
+}
+.more::after {
+  content: "→";
+  font-weight: 400;
+  transition: transform 150ms ease;
+}
+.more:hover {
+  color: var(--color-glow-ink);
+}
+.more:hover::after {
+  transform: translateX(3px);
+}
+
+/* A page's head, on the pages that are lists of sections. */
+.page-head {
+  display: grid;
+  gap: 16px;
+  padding-block: clamp(20px, 3vw, 44px) clamp(32px, 4vw, 56px);
+}
+.page-head .lede {
+  max-width: 46rem;
+  color: var(--color-muted);
+}
+
+.ledger {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px 48px;
+  margin: 0;
+  padding-block: var(--space);
+  border-top: 1px solid var(--color-rule);
+  scroll-margin-top: 0;
+}
+.ledger-head {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.ledger-head p {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+.ledger-head .more {
+  margin-top: 4px;
+}
+@media (min-width: 960px) {
+  .ledger {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 9fr);
+  }
+  .ledger-head {
+    position: sticky;
+    top: 28px;
+    align-self: start;
+  }
+}
+
+/*
+  A heading with a link to its own section: the "#" shows while the heading is
+  hovered or the link has focus, and always where nothing can hover.
+*/
+.anchored {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.anchor {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  font-size: 1.25rem;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--color-faint);
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+.anchored:hover .anchor,
+.anchor:focus-visible,
+:target > .ledger-head .anchor {
+  opacity: 1;
+}
+.anchor:hover {
+  color: var(--color-glow-ink);
+}
+@media (hover: none) {
+  .anchor { opacity: 1; }
+}
+
+/*
+  Figures, as in a paper: a plate of panels lettered a, b, c, each with its
+  name and a line on what it shows. Each panel's flex-grow is its aspect
+  ratio, so the row shares one height and nothing is cropped.
+*/
+.fig-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-glow-ink);
+}
+.figs {
+  display: flex;
+  gap: clamp(16px, 2vw, 28px);
+}
+.fig {
+  flex: var(--ar) 1 0;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+.fig-media {
+  position: relative;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #0c0e12;
+}
+.fig-media > img,
+.fig-media > .clip {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0;
+}
+.fig-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.fig-cap {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 12px;
+}
+.fig-cap .fig-label {
+  grid-row: span 2;
+  line-height: 1.7;
+}
+.fig-name {
+  font-weight: 600;
+  line-height: 1.35;
+}
+.fig-sum {
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: var(--color-muted);
+}
+@media (max-width: 760px) {
+  .figs {
+    flex-direction: column;
+    gap: 36px;
+  }
+  .fig {
+    flex: none;
+  }
+}
+
+/* A compact list of named things, each with a line about it, under hairlines. */
+.rows {
+  display: grid;
+}
+.rows > li {
+  display: grid;
+  grid-template-columns: minmax(8em, 2fr) minmax(0, 5fr);
+  gap: 4px 24px;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--color-rule);
+}
+.rows > li:first-child {
+  padding-top: 0;
+}
+.rows .row-name {
+  font-weight: 600;
+}
+.rows .row-desc {
+  color: var(--color-muted);
+}
+@media (max-width: 560px) {
+  .rows > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Publications: the title, the authors (me in bold), the venue, the links. */
+.pubs > li:first-child {
+  padding-top: 0;
+}
+.pub {
+  display: grid;
+  gap: 4px 24px;
+  padding-block: 20px;
+  border-bottom: 1px solid var(--color-rule);
+}
+.pub:last-child {
+  border-bottom: 0;
+}
+.pub--dated {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 640px) {
+  .pub--dated {
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+  }
+}
+.pub-year {
+  padding-top: 2px;
+  color: var(--color-faint);
+}
+.pub-title {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.38;
+  letter-spacing: -0.004em;
+}
+.pub-authors {
+  margin-top: 6px;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+.pub-authors b {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.pub-venue {
+  margin-top: 4px;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.pub-venue i {
+  font-style: italic;
+}
+
+/* ── Header ── */
+.site-head {
+  position: relative;
+  z-index: 50;
+  border-bottom: 1px solid var(--color-rule);
+  background: var(--color-paper);
+}
+.site-head--overlay {
+  position: absolute;
+  inset: 0 0 auto;
+  border-bottom: 0;
+  background: none;
+}
+.head-row {
+  display: flex;
+  align-items: center;
+  gap: clamp(20px, 3vw, 40px);
+  min-height: 76px;
+}
+.brand {
+  margin-right: auto;
+  padding-block: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.site-nav ul {
+  display: flex;
+  gap: clamp(18px, 2.2vw, 30px);
+}
+.site-nav a {
+  position: relative;
+  display: block;
+  padding-block: 8px;
+  font-weight: 500;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+/* A rule slides in under the link: orange for the page you are on, grey on hover. */
+.site-nav a::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 1px;
+  height: 2px;
+  background: var(--color-glow);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 180ms ease;
+}
+.site-nav a:hover::after,
+.site-nav a[aria-current]::after {
+  transform: scaleX(1);
+}
+.site-nav a:not([aria-current]):hover::after {
+  background: var(--color-rule-strong);
+}
+.head-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--color-rule);
+  border-radius: 8px;
+  background: transparent;
+  font-size: 0.9375rem;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.icon-btn:hover {
+  border-color: var(--color-rule-strong);
+  background: var(--color-sunk);
+}
+.site-head--overlay .icon-btn {
+  border-color: color-mix(in srgb, var(--color-ink) 18%, transparent);
+}
+.site-head--overlay .icon-btn:hover {
+  background: rgb(255 255 255 / 0.35);
+}
+.icon-btn svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.icon-btn svg .fill {
+  fill: currentColor;
+  stroke: none;
+}
+.icon-btn kbd {
+  min-width: 20px;
+  padding: 1px 5px;
+  border: 1px solid var(--color-rule);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--color-muted);
+}
+.site-head--overlay .icon-btn kbd {
+  border-color: color-mix(in srgb, var(--color-ink) 18%, transparent);
+}
+.search-open {
+  padding-inline: 12px 8px;
+}
+.menu-btn {
+  display: none;
+}
+@media (max-width: 900px) {
+  .search-open .label,
+  .search-open kbd {
+    display: none;
+  }
+  .search-open {
+    padding: 0 10px;
+  }
+}
+/* Below this width the nav folds behind the Menu button (only with JS; without
+   it the links wrap under the name and stay usable). */
+@media (max-width: 820px) {
+  .head-row {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    min-height: 64px;
+  }
+  .site-nav {
+    order: 3;
+    width: 100%;
+  }
+  .site-nav ul {
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    padding-bottom: 10px;
+  }
+  html.js .menu-btn {
+    display: inline-flex;
+  }
+  html.js .site-nav {
+    display: none;
+  }
+  html.js .site-nav[data-open] {
+    display: block;
+    width: calc(100% + 2 * var(--gutter));
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+    border-top: 1px solid var(--color-rule);
+    background: var(--color-paper);
+  }
+  html.js .site-nav[data-open] ul {
+    flex-direction: column;
+    gap: 0;
+    padding-block: 8px 12px;
+  }
+  html.js .site-nav[data-open] a {
+    padding-block: 11px;
+  }
+  html.js .site-nav[data-open] a::after {
+    display: none;
+  }
+  /* Over the photo the header keeps dark text in both themes, so its open menu stays light. */
+  html.js .site-head--overlay .site-nav[data-open] {
+    border-top-color: transparent;
+    background: rgb(252 252 253 / 0.97);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 24px -16px rgb(18 24 32 / 0.35);
+  }
+}
+
+/* ── Search ── */
+.search {
+  width: min(640px, calc(100vw - 2 * var(--gutter)));
+  max-height: min(70vh, 640px);
+  margin: 12vh auto auto;
+  padding: 0;
+  border: 1px solid var(--color-rule);
+  border-radius: 12px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: 0 24px 64px rgb(18 24 32 / 0.22), 0 2px 6px rgb(18 24 32 / 0.08);
+}
+.search::backdrop {
+  background: rgb(12 17 25 / 0.45);
+  backdrop-filter: blur(2px);
+}
+.search[open] {
+  display: flex;
+  flex-direction: column;
+}
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--color-rule);
+}
+.search-bar svg {
+  flex: none;
+  fill: none;
+  stroke: var(--color-muted);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.search-bar input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 1.0625rem;
+  color: inherit;
+  outline: none;
+}
+.search-close {
+  padding: 2px 8px;
+  border: 1px solid var(--color-rule);
+  border-radius: 6px;
+  background: none;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+.search-body {
+  overflow-y: auto;
+  padding: 8px 8px 12px;
+}
+.search-status {
+  padding: 6px 8px;
+  color: var(--color-muted);
+}
+.search-group {
+  padding: 10px 8px 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-faint);
+}
+.search-hit {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.search-hit[aria-selected="true"],
+.search-hit:hover {
+  background: var(--color-sunk);
+}
+.search-hit-title {
+  font-weight: 500;
+}
+.search-hit-detail {
+  font-size: 0.875rem;
+  color: var(--color-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Footer ── */
+.site-foot {
+  margin-top: auto;
+  padding-block: 56px 28px;
+  border-top: 1px solid var(--color-rule);
+  background: var(--color-paper);
+  font-size: 0.9375rem;
+}
+.foot-grid {
+  display: grid;
+  gap: 32px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.foot-me {
+  grid-column: 1 / -1;
+}
+@media (min-width: 760px) {
+  .foot-grid {
+    grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  }
+  .foot-me {
+    grid-column: auto;
+  }
+}
+.foot-name {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.foot-me address {
+  font-style: normal;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+.foot-label {
+  margin-bottom: 12px;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+.foot-col ul {
+  display: grid;
+  gap: 6px;
+}
+.foot-col a {
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.foot-col a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--color-glow);
+  text-underline-offset: 0.2em;
+}
+.foot-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-rule);
+  color: var(--color-muted);
+}
+
+/*
+  ─────────────────────────────────────────────────────────────────────────────
+  The persistent banner. Scrolling down, the photo enlarges, blurs and
+  dissolves as before, but it does not leave: the strip at the top of the
+  screen stays, as a banner the page scrolls under (fading into it at its
+  foot, only while it is turning into the bar; once it is the bar its edge
+  is crisp). The header is pinned over it. The banner is a copy of that strip of the photo, transformed the same
+  way, so at the landing it is the photo and there is no seam; it only stops
+  dissolving with the rest. As the page leaves the landing its picture glides
+  up (--banner-shift), so the strip that stays is the lit ridge rather than
+  bare sky. It shows from the landing down, never on the way up into the
+  gallery. Slightly blurred, so it stays the photo.
+  ─────────────────────────────────────────────────────────────────────────────
+*/
+/*
+  The bar is exactly the header's row: 60 px (56 on a phone), so the 40 px
+  buttons sit with even margins above and below and nothing of the photo
+  hangs beneath the menu.
+*/
+:root {
+  --banner-h: 56px;
+}
+@media (min-width: 768px) {
+  :root { --banner-h: 60px; }
+}
+/* How far the banner's picture rises: where the lit ridge sits, by screen shape. */
+.motion {
+  --banner-shift: 27lvh;
+}
+@media (min-width: 768px) {
+  .motion { --banner-shift: 16lvh; }
+}
+.banner {
+  display: none;
+}
+.motion .banner {
+  display: block;
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 2;
+  height: var(--banner-h);
+  overflow: hidden;
+  pointer-events: none;
+  /* A thin fade at its foot while the photo is becoming the bar; none once it is. */
+  --banner-fade: 28px;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - var(--banner-fade)), transparent);
+  mask-image: linear-gradient(#000 calc(100% - var(--banner-fade)), transparent);
+  visibility: hidden;
+}
+.banner-frame {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100lvh;
+  translate: 0 calc((100lvh - var(--masthead-h)) * var(--raise) * -1);
+}
+.sda .banner {
+  animation:
+    banner-show linear both,
+    banner-sharpen linear both;
+  animation-timeline: --pull, --landing;
+  animation-range: exit 98% exit 100%, exit 50% exit 100%;
+}
+@property --banner-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes banner-sharpen {
+  from { --banner-fade: 28px; }
+  to { --banner-fade: 0px; }
+}
+.sda .banner-frame {
+  animation: masthead-settle linear both;
+  animation-timeline: --hinge;
+  animation-range: exit 0% exit 100%;
+}
+.sda .banner .masthead-img {
+  animation:
+    masthead-zoom linear both,
+    banner-rise linear both;
+  animation-timeline: --landing, --landing;
+  animation-range: exit 0% exit 100%, exit 0% exit 100%;
+}
+.sda .banner .masthead-img--soft {
+  animation:
+    masthead-zoom linear both,
+    banner-rise linear both,
+    banner-soften linear both;
+  animation-timeline: --landing, --landing, --landing;
+  animation-range: exit 0% exit 100%, exit 0% exit 100%, exit 0% exit 100%;
+}
+@keyframes banner-rise {
+  to { translate: 0 calc(var(--banner-shift) * -1); }
+}
+@keyframes banner-show {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
+@keyframes banner-soften {
+  60%, 100% { opacity: 1; }
+}
+/*
+  The bar's blur: slight, on the full-size photo (not the heavy blur the
+  photo dissolves through below it). Scaled up a touch so the blur's soft
+  fringes fall past the screen's edges.
+*/
+.banner .masthead-img--soft {
+  filter: blur(4px);
+  transform: scale(1.02);
+}
+/* Under the banner, sticky section heads and in-page jumps keep clear of it. */
+.motion .has-masthead .ledger-head {
+  top: calc(var(--banner-h) + 20px);
+}
+.motion .has-masthead .ledger {
+  scroll-margin-top: calc(var(--banner-h) - 1px);
+}
+
+/*
+  The opening (html.opening, set in BaseLayout, which adds .opening-play on
+  the next frame). The landing starts as the photo at full screen:
+  the name, the portrait and the page lowered out of sight, the photo centred
+  rather than raised. Then, after a beat, they rise into place together and
+  push the photo up into the band. It uses transform, which the scroll
+  animations leave alone (they use translate and opacity), so the two never
+  fight. Any scroll, click or key ends it at once.
+*/
+/*
+  The name, the portrait and the page move as one block, lowered by a screen
+  (less a little, so the photo's band is all that shows), so they hold their
+  final arrangement the whole way up.
+*/
+.opening :is(.sheet, .masthead-inner) {
+  transform: translateY(calc(100lvh - 3rem));
+}
+.opening :is(.masthead-frame, .banner-frame) {
+  transform: translateY(calc((100lvh - var(--masthead-h)) * var(--raise)));
+}
+.opening .rail {
+  opacity: 0;
+}
+/*
+  Quick to start, slow to settle (expo out): about half the way in the first
+  0.2 s and nearly in place by 0.5 s, so it reads as responding at once.
+*/
+.opening-play :is(.sheet, .masthead-inner, .masthead-frame, .banner-frame) {
+  transform: none;
+  transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.15s;
+}
+.opening-play .rail {
+  opacity: 1;
+  transition: opacity 0.4s ease 0.6s;
+}
+
+/*
+  The header on the home page: pinned to the top over the photo, so the menu
+  stays while the page scrolls under the photo bar. On the way up it fades
+  as the photo fills the screen (the hinge); in the gallery the rail is the
+  way around. Where the bar shows the lit ridge, a soft halo of sky colour
+  keeps the dark menu text legible, and the buttons get a light frosted back.
+  Without motion it stays where it is and scrolls away.
+*/
+.motion .site-head--overlay {
+  position: fixed;
+}
+/* The header over the photo is the bar's height, at the landing as when pinned. */
+.site-head--overlay .head-row {
+  min-height: var(--banner-h);
+}
+.motion .site-head--overlay :is(.brand, .site-nav a) {
+  text-shadow:
+    0 0 2px rgb(232 238 251 / 0.9),
+    0 0 12px rgb(232 238 251 / 0.85);
+}
+.motion .site-head--overlay .icon-btn {
+  background: rgb(232 238 251 / 0.55);
+  backdrop-filter: blur(8px);
+}
+.motion .site-head--overlay .icon-btn:hover {
+  background: rgb(255 255 255 / 0.75);
+}
+
+/*
+  The second check on the way up, after the cues of the NYT's scrolling
+  stories: a small card, one line of guidance, a nudging arrow and a thin
+  line that fills with the pull. It fades in over the first tenth of the pull
+  (so a reader who is only nudging past the top still sees it), stays while
+  they pull, and fades as the hinge opens the photo (the card), or as they
+  scroll back down (the whole). Two elements, because the pull and the hinge
+  each drive an opacity. Top right on a wide screen, clear of the name; at the
+  foot on a phone, where the name fills the top.
+*/
+.pull-cue {
+  display: none;
+}
+.motion .pull-cue {
+  display: block;
+  position: fixed;
+  z-index: 45;
+  top: calc(var(--banner-h) + 16px);
+  right: max(var(--gutter), calc((100vw - var(--max)) / 2 + var(--gutter)));
+  opacity: 0;
+  pointer-events: none;
+}
+.pull-cue-card {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 12px 20px 14px;
+  border-radius: 14px;
+  background: rgb(252 252 253 / 0.78);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 32px -14px rgb(18 24 32 / 0.4);
+  color: #121820;
+}
+.pull-cue-arrow {
+  font-size: 1rem;
+  line-height: 1;
+  color: #b8401c;
+}
+.motion .pull-cue-arrow {
+  animation: cue-nudge 1.4s ease-in-out infinite;
+}
+.pull-cue-text {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+.pull-cue-track {
+  display: block;
+  width: 100%;
+  min-width: 10rem;
+  height: 2px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: rgb(18 24 32 / 0.12);
+  overflow: hidden;
+}
+.pull-cue-fill {
+  display: block;
+  height: 100%;
+  background: var(--color-glow);
+  transform-origin: left;
+  scale: var(--pull, 0) 1;
+}
+@keyframes cue-nudge {
+  0%, 100% { translate: 0 2px; }
+  50% { translate: 0 -3px; }
+}
+@media (max-width: 767px) {
+  .motion .pull-cue {
+    top: auto;
+    right: auto;
+    bottom: 1.25rem;
+    left: 50%;
+    translate: -50% 0;
+  }
+}
+
+.sda .pull-cue {
+  animation: cue-in linear both;
+  animation-timeline: --pull;
+  animation-range: exit 90% exit 100%;
+}
+.sda .pull-cue-card {
+  animation: cue-out linear both;
+  animation-timeline: --hinge;
+  animation-range: exit 70% exit 100%;
+}
+.sda .pull-cue-fill {
+  animation: cue-fill linear both;
+  animation-timeline: --pull;
+  animation-range: exit 0% exit 100%;
+}
+@keyframes cue-in {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes cue-out {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes cue-fill {
+  from { scale: 1 1; }
+  to { scale: 0 1; }
+}
+

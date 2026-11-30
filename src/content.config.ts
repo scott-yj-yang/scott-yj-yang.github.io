@@ -131,4 +131,28 @@ const news = defineCollection({
   }),
 });
 
-export const collections = { papers, talks, projects, "research-code": researchCode, writing, news };
+/**
+ * Photographs for the gallery above the home page's landing. One entry per
+ * photograph; `node scripts/prepare-photos.mjs --gallery <folder>` writes the
+ * image and a stub entry to fill in.
+ */
+const photos = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/photos" }),
+  schema: ({ image }) =>
+    z.object({
+      title: z.string(),
+      place: z.string().optional(),
+      date: z.coerce.date(),
+      /** A path relative to the entry, e.g. ../../assets/photos/name.jpg. */
+      image: image(),
+      /** What the photograph shows, for people who cannot see it. */
+      alt: z.string(),
+      /** Position in the gallery going up from the landing, lowest first. */
+      order: z.number(),
+      /** The masthead's photograph: the landing's photo and the gallery's first plate. One only. */
+      masthead: z.boolean().default(false),
+      draft: z.boolean().default(false),
+    }),
+});
+
+export const collections = { papers, talks, projects, "research-code": researchCode, writing, news, photos };

@@ -10,9 +10,12 @@ import Clip from "@/components/Clip.astro";
 import LinkList from "@/components/LinkList.astro";
 import { site } from "@/data/site";
 import { comparePapers } from "@/lib/papers";
-// Both prepared from the originals by scripts/prepare-photos.mjs.
-import mastheadImage from "@/assets/header/alpenglow.jpg";
+// Prepared from the original by scripts/prepare-photos.mjs.
 import portraitImage from "@/assets/portrait/portrait.jpg";
+// The Chinese name in my own hand, one SVG per character (scripts/handwritten-name.py).
+import Yuan from "@/assets/name/yuan.svg";
+import Jia from "@/assets/name/jia.svg";
+import Yang from "@/assets/name/yang.svg";
 
 const selectedPapers = (await getCollection("papers", ({ data }) => !data.draft && data.selected))
   .sort(comparePapers);
@@ -52,53 +55,221 @@ const recentNews = (await getCollection("news"))
   .sort((a, b) => b.data.date.getTime() - a.data.date.getTime())
   .slice(0, 5);
 
-// The Chinese name is set in LXGW WenKai (OFL), which Google Fonts cuts down to
-// just the characters it uses: a few KB.
 if (site.nameParts.map((p) => p.text).join("") !== site.name) {
   throw new Error("site.nameParts must join up to site.name");
 }
-const zhGlyphs = site.nameParts.map((p) => p.hanzi ?? "").join("");
-const zhFontHref = `https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC&text=${encodeURIComponent(zhGlyphs)}&display=swap`;
+const handwriting: Record<string, typeof Yuan> = { 源: Yuan, 嘉: Jia, 杨: Yang };
+
+// Photographs: the masthead's is the landing's photo and the gallery's first
+// plate; the rest are plates going up from it.
+const photos = (await getCollection("photos", ({ data }) => !data.draft)).sort((a, b) => a.data.order - b.data.order);
+const mastheadPhoto = photos.find((p) => p.data.masthead);
+if (!mastheadPhoto) throw new Error("One photo in src/content/photos needs masthead: true");
+const mastheadImage = mastheadPhoto.data.image;
+const plates = photos.filter((p) => p !== mastheadPhoto);
+const caption = ({ data }: (typeof photos)[number]) =>
+  [data.title, data.place, data.date.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })]
+    .filter(Boolean)
+    .join(" · ");
+const isUpright = ({ data }: (typeof photos)[number]) => data.image.height > data.image.width;
+const widthsFor = ({ data }: (typeof photos)[number]) => [640, 960, 1440, 1920, 2560, 3200].filter((w) => w <= data.image.width);
+
+// The rail down the right edge: every place on the page, top to bottom as on
+// screen. The script places each at its share of the page's scroll.
+const railItems = [
+  { id: "photography-index", label: "Photography", kind: "index" },
+  ...[...plates].reverse().map((p) => ({ id: `photo-${p.id}`, label: p.data.title, kind: "photo" })),
+  { id: "photography", label: mastheadPhoto.data.title, kind: "photo" },
+  { id: "home", label: "Home", kind: "home" },
+  { id: "virtual-neuroscience", label: "Virtual neuroscience", kind: "section" },
+  { id: "publications", label: "Publications", kind: "section" },
+  { id: "presentations", label: "Presentations", kind: "section" },
+  { id: "news", label: "News", kind: "section" },
+];
 ---
 <BaseLayout masthead>
-  <Fragment slot="head">
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href={zhFontHref} />
-  </Fragment>
-
   <!--
     Masthead: the alpenglow photo, with the name set in its sky. Styles are the
     .masthead-* rules in global.css.
   -->
   <section class="masthead" slot="masthead" aria-labelledby="name">
+    <!--
+      The persistent banner (.banner in global.css): the photo's top strip, kept
+      at the top of the screen once the page has scrolled past the landing. The
+      same files as the photo below, so nothing is fetched twice.
+    -->
+    <div class="banner" aria-hidden="true">
+      <div class="banner-frame">
+        <Picture
+          src={mastheadImage}
+          formats={["avif", "webp"]}
+          widths={[640, 960, 1280, 1920, 2560, 3200]}
+          sizes="(max-aspect-ratio: 3/2) 150vh, 100vw"
+          quality={72}
+          alt=""
+          loading="eager"
+          class="masthead-img"
+        />
+        <!-- A slightly blurred copy (the same files) that fades in as the photo becomes the bar. -->
+        <Picture
+          src={mastheadImage}
+          formats={["avif", "webp"]}
+          widths={[640, 960, 1280, 1920, 2560, 3200]}
+          sizes="(max-aspect-ratio: 3/2) 150vh, 100vw"
+          quality={72}
+          alt=""
+          loading="eager"
+          class="masthead-img masthead-img--soft"
+        />
+      </div>
+    </div>
     <div class="masthead-inner on-photo">
-      <!-- Each syllable carries its character (data-zh), drawn underneath it by CSS. -->
+      <!-- Each syllable carries its character, in my own hand, drawn centred underneath it. -->
       <h1 id="name" class="masthead-name">
-        {site.nameParts.map((part) =>
-          part.hanzi ? <span class="name-syllable" data-zh={part.hanzi}>{part.text}</span> : part.text,
-        )}
+        {site.nameParts.map((part) => {
+          const Hand = part.hanzi ? handwriting[part.hanzi] : undefined;
+          return part.hanzi ? (
+            <span class="name-syllable">{part.text}{Hand && <Hand class="hand" aria-hidden="true" focusable="false" />}</span>
+          ) : (
+            part.text
+          );
+        })}
       </h1>
       <p class="sr-only" lang="zh-Hans">{site.nameZh}</p>
     </div>
+    <!--
+      The photo. With motion it is pinned behind the page at full screen (the
+      band shows its upper part): scrolling up it settles to fill the screen as
+      the gallery's first plate; scrolling down it enlarges, blurs and fades.
+    -->
     <div class="masthead-photo">
-      <Picture
-        src={mastheadImage}
-        formats={["avif", "webp"]}
-        widths={[640, 960, 1280, 1920, 2560, 3200]}
-        sizes="(max-width: 767px) 51rem, 100vw"
-        quality={72}
-        alt="Alpenglow on the rim of a granite cliff under a pale blue sky, snow in its cracks and pines at its foot."
-        loading="eager"
-        fetchpriority="high"
-        class="masthead-img"
-      />
+      <div class="masthead-frame">
+        <Picture
+          src={mastheadImage}
+          formats={["avif", "webp"]}
+          widths={[640, 960, 1280, 1920, 2560, 3200]}
+          sizes="(max-aspect-ratio: 3/2) 150vh, 100vw"
+          quality={72}
+          alt={mastheadPhoto.data.alt}
+          loading="eager"
+          fetchpriority="high"
+          class="masthead-img"
+        />
+        <!-- The blurred copy that fades in on scroll; blurred, a small file does. -->
+        <Image
+          src={mastheadImage}
+          widths={[640]}
+          sizes="640px"
+          quality={60}
+          alt=""
+          aria-hidden="true"
+          loading="eager"
+          class="masthead-img masthead-img--soft"
+        />
+      </div>
+      <p class="plate-caption masthead-caption" aria-hidden="true">{caption(mastheadPhoto)}</p>
     </div>
   </section>
 
   <!--
-    Intro: the portrait stands on the foot of the photo, its upper half
-    dissolving into it; beside it, what I work on (.intro-* rules). The portrait is a button:
+    Photography, above the landing on screen (styles: .gallery, .plate-*).
+    Bottom to top: the pull, a stretch the reader scrolls through, against some
+    friction, before anything opens; the hinge, where the masthead photo grows
+    to fill the screen; one plate per photograph, each pinned and fading in
+    over the last; then the end card. Each plate is a stretch of scrolling
+    that holds its photograph, which sits pinned behind the page.
+  -->
+  <div class="gallery" slot="gallery" aria-label="Photography">
+    <div class="pull" aria-hidden="true"></div>
+    <div class="hinge" id="photography"></div>
+    {plates.map((photo) => (
+      <section class="plate" id={`photo-${photo.id}`} aria-label={photo.data.title}>
+        <figure class:list={["plate-layer", isUpright(photo) ? "plate--upright" : "plate--wide"]}>
+          <Image
+            src={photo.data.image}
+            widths={[480]}
+            sizes="480px"
+            quality={50}
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            class="plate-backdrop"
+          />
+          <Picture
+            src={photo.data.image}
+            formats={["avif", "webp"]}
+            widths={widthsFor(photo)}
+            sizes={isUpright(photo) ? "60vh" : "(max-aspect-ratio: 3/2) 150vh, 100vw"}
+            quality={78}
+            alt={photo.data.alt}
+            loading="lazy"
+            decoding="async"
+            class="plate-img"
+          />
+          <figcaption class="plate-caption">{caption(photo)}</figcaption>
+        </figure>
+      </section>
+    ))}
+    <section class="gallery-end" id="photography-index" aria-labelledby="photography-title">
+      <div class="gallery-end-inner">
+        <h2 id="photography-title" class="section-label">Photography</h2>
+        <ol class="gallery-index">
+          {photos.map((photo, i) => (
+            <li>
+              <a href={photo === mastheadPhoto ? "#photography" : `#photo-${photo.id}`}>
+                <span class="gallery-index-number">{String(i + 1).padStart(2, "0")}</span>
+                <span>{photo.data.title}</span>
+                <span class="gallery-index-meta">{[photo.data.place, photo.data.date.getUTCFullYear()].filter(Boolean).join(", ")}</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+        <a href="#home" class="gallery-back">↓ Back to research</a>
+      </div>
+    </section>
+  </div>
+
+  <!--
+    The second check on the way up (.pull-cue in global.css): once the reader
+    starts pulling up from the landing, a small card asks them to keep going,
+    and its line fills as they do. It goes as the gallery opens, or as they
+    turn back. Guidance only, so hidden from screen readers (the menu and the
+    rail say where the photography is).
+  -->
+  <div class="pull-cue" slot="gallery" aria-hidden="true">
+    <div class="pull-cue-card">
+      <span class="pull-cue-arrow">↑</span>
+      <p class="pull-cue-text">Continue scrolling for photography</p>
+      <span class="pull-cue-track"><span class="pull-cue-fill"></span></span>
+    </div>
+  </div>
+
+  <!--
+    The rail: a table of contents down the right edge and a map of the page,
+    with an invitation to scroll up at the landing (styles: .rail-*).
+  -->
+  <nav class="rail" slot="gallery" aria-label="On this page" data-state="landing">
+    <div class="rail-track">
+      <span class="rail-line" aria-hidden="true"></span>
+      <span class="rail-pull" aria-hidden="true"><span class="rail-pull-fill"></span></span>
+      <ol>
+        {railItems.map((item) => (
+          <li class:list={["rail-item", `rail-item--${item.kind}`]} data-target={item.id}>
+            <a href={`#${item.id}`} aria-label={item.label}>
+              <span class="rail-label" aria-hidden="true">{item.label}</span>
+              <span class="rail-tick"></span>
+            </a>
+          </li>
+        ))}
+      </ol>
+      <span class="rail-thumb" aria-hidden="true"></span>
+      <a href="#photography" class="rail-cue" tabindex="-1">Photography <span aria-hidden="true">↑</span></a>
+    </div>
+  </nav>
+
+  <!--
+    Intro: the portrait stands on the foot of the photo, half above it and half
+    below; beside it, what I work on (.intro-* rules). The portrait is a button:
     press it and a trans flag slides out from behind its upper-right corner
     (.portrait-* rules; the click handler is at the end of this file).
   -->
@@ -141,65 +312,102 @@ const zhFontHref = `https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC&text
   </section>
 
   <!--
-    Virtual neuroscience: what a virtual animal is (the featured project's
-    headline and text), the clip that shows one, how one is made (three steps),
-    then the tools, each with its links.
+    The sections, after the lab site's home: each a ledger (Section.astro), its
+    name, a line on it and a link to more on the left, the content on the right.
   -->
   {featured && (
-    <Section id="virtual-neuroscience" title="Virtual neuroscience" href={`/research/${featured.id}`} linkLabel="Read the overview" class="mt-20">
-      <div class="pt-6">
-        <h2 class="lead-heading max-w-2xl text-accent">
-          {featured.data.headline ?? featured.data.title}
-        </h2>
-        <p class="mt-3 max-w-2xl leading-relaxed text-muted">
-          {featured.data.lede ?? featured.data.blurb}
-        </p>
-      </div>
+    <Section
+      id="virtual-neuroscience"
+      title="Virtual neuroscience"
+      description="How a virtual animal is made, and what it lets us see."
+      href={`/research/${featured.id}`}
+      linkLabel="Read the overview"
+    >
+      <p class="lede">{featured.data.lede ?? featured.data.blurb}</p>
 
-      {featured.data.clip && <Clip {...featured.data.clip} class="mt-8" />}
+      <!-- The figure: panels lettered as in a paper, each its own shape, one height. -->
+      <ol class="figs mt-10" role="list">
+        {featured.data.clip && (
+          <li class="fig" style={`--ar: ${(featured.data.clip.width / featured.data.clip.height).toFixed(4)}`}>
+            <Clip {...featured.data.clip} caption={undefined} />
+            <p class="fig-cap">
+              <span class="fig-label">a</span>
+              <span class="fig-name">Real animals, and their bodies</span>
+              <span class="fig-sum">{featured.data.clip.caption}</span>
+            </p>
+          </li>
+        )}
+        {featured.data.cover && (
+          <li class="fig" style={`--ar: ${(featured.data.cover.width / featured.data.cover.height).toFixed(4)}`}>
+            <a href={`/research/${featured.id}`} class="fig-media block">
+              <Image src={featured.data.cover} alt={featured.data.coverAlt ?? ""} widths={[480, 960]} sizes="(min-width: 960px) 30vw, 100vw" />
+            </a>
+            <p class="fig-cap">
+              <span class="fig-label">b</span>
+              <span class="fig-name">Five body models</span>
+              <span class="fig-sum">{featured.data.coverCaption}</span>
+            </p>
+          </li>
+        )}
+      </ol>
 
-      <ol class="mt-8 grid gap-x-8 gap-y-5 sm:grid-cols-3">
+      <h3 class="h3 mt-12">How one is made</h3>
+      <ol class="rows mt-4" role="list">
         {steps.map((step, i) => (
-          <li class="border-t-2 border-accent pt-3">
-            <p class="text-sm font-semibold tabular-nums text-glow-ink">0{i + 1}</p>
-            <h3 class="mt-1 font-semibold text-ink">{step.title}</h3>
-            <p class="mt-1 text-sm leading-relaxed text-muted">{step.text}</p>
+          <li>
+            <span class="row-name"><span class="fig-label mr-2">{i + 1}</span>{step.title}</span>
+            <span class="row-desc">{step.text}</span>
           </li>
         ))}
       </ol>
-      <p class="mt-5 max-w-2xl text-sm leading-relaxed text-muted">
+      <p class="mt-5 text-muted">
         The result is a virtual animal in which every signal can be observed, open
         to experiments that are out of reach in a freely moving one.
       </p>
-
-      <ul class="mt-10 grid gap-x-8 gap-y-6 border-t border-rule pt-6 sm:grid-cols-2">
-        {tools.map((tool) => (
-          <li class="min-w-0">
-            <h3 class="font-semibold text-ink">
-              <a href={`/research/${tool.id}`} class="hover:text-accent">{tool.data.title}</a>
-            </h3>
-            {venueFor(tool.id) && <p class="mt-0.5 text-sm text-faint">{venueFor(tool.id)}</p>}
-            <p class="mt-1.5 text-sm leading-relaxed text-muted">{tool.data.blurb}</p>
-            <LinkList links={linksFor(tool)} class="mt-2" />
-          </li>
-        ))}
-      </ul>
     </Section>
   )}
 
-  <!-- Selected publications -->
-  <Section title="Selected publications" href="/research" linkLabel="All research" class="mt-16">
-    <ul>
-      {selectedPapers.map((paper) => (
-        <PubItem paper={paper.data} meta={String(paper.data.year)} />
+  <Section
+    id="software"
+    title="Software"
+    description="The open-source tools that build and train the virtual animals."
+    href="/research#software"
+    linkLabel="All research software"
+  >
+    <ul class="rows" role="list">
+      {tools.map((tool) => (
+        <li>
+          <a class="row-name text-ink no-underline hover:underline" href={`/research/${tool.id}`}>{tool.data.title}</a>
+          <span class="row-desc">
+            {tool.data.blurb}
+            {venueFor(tool.id) && <span class="meta block text-faint">{venueFor(tool.id)}</span>}
+            <LinkList links={linksFor(tool)} class="mt-1.5" />
+          </span>
+        </li>
       ))}
     </ul>
-    {hasCoFirst && <p class="mt-1 text-xs text-faint">* Equal contribution</p>}
   </Section>
 
-  <!-- Presentations: the most recent talks and posters -->
-  <Section title="Presentations" href="/research#talks" linkLabel="All talks & posters" class="mt-14">
-    <ul>
+  <Section
+    id="publications"
+    title="Selected publications"
+    description={hasCoFirst ? "Papers and preprints. * Equal contribution." : "Papers and preprints."}
+    href="/research#publications"
+    linkLabel="All publications"
+  >
+    <ul class="pubs" role="list">
+      {selectedPapers.map((paper) => <PubItem paper={paper.data} />)}
+    </ul>
+  </Section>
+
+  <Section
+    id="presentations"
+    title="Presentations"
+    description="Talks and posters, the newest first."
+    href="/research#talks"
+    linkLabel="All talks & posters"
+  >
+    <ul role="list">
       {recentTalks.map((talk) => (
         <TalkEntry
           id={talk.id}
@@ -217,9 +425,8 @@ const zhFontHref = `https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC&text
     </ul>
   </Section>
 
-  <!-- News -->
-  <Section title="News" class="mt-14">
-    <ul>
+  <Section id="news" title="News">
+    <ul role="list">
       {recentNews.map(async (item) => {
         const { Content } = await render(item);
         return (
@@ -231,6 +438,215 @@ const zhFontHref = `https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC&text
     </ul>
   </Section>
 </BaseLayout>
+
+<script>
+  /*
+    The home page's scrolling: the landing, the gallery above it and the page
+    below, and the rail that maps them. CSS scroll-driven animations
+    (global.css) move the photographs where the browser has them (html.sda);
+    otherwise update() below sets the same values from the scroll position,
+    once per frame, except the pull's friction, which a script cannot hold
+    steady.
+  */
+  let navigationType = "push";
+  let swapped = false;
+  document.addEventListener("astro:before-preparation", (event) => {
+    navigationType = (event as Event & { navigationType: string }).navigationType;
+  });
+  document.addEventListener("astro:after-swap", () => (swapped = true));
+
+  const clamp = (x: number) => Math.min(1, Math.max(0, x));
+  /** 1 until a, falling to 0 at b. */
+  const fall = (p: number, a: number, b: number) => 1 - clamp((p - a) / (b - a));
+  /** Where an element starts in the page, ignoring transforms (the pull moves things). */
+  const docTop = (el: HTMLElement) => {
+    let y = 0;
+    for (let node: HTMLElement | null = el; node; node = node.offsetParent as HTMLElement | null) y += node.offsetTop;
+    return y;
+  };
+  /**
+   * How far a spacer is through its exit range (CSS's "exit"): 0 when its top
+   * is at the top of the screen, 1 once its bottom is. Read upward from the
+   * landing, 1 is where the spacer begins and 0 where it is done.
+   */
+  const exitOf = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    return r.height ? clamp(-r.top / r.height) : 1;
+  };
+
+  function setupHome() {
+    const landing = document.getElementById("home");
+    const masthead = document.querySelector<HTMLElement>(".masthead");
+    if (!landing || !masthead) return;
+
+    // Arriving by a link (not back or forward), open at the landing as a fresh load does.
+    if (swapped && navigationType !== "traverse" && !location.hash) {
+      window.scrollTo({ top: landing.offsetTop, behavior: "instant" });
+    }
+
+    // The opening (html.opening; BaseLayout starts it on the first frame): end
+    // it when the rise is done, or at once on any scroll, click or key.
+    const html = document.documentElement;
+    if (html.classList.contains("opening")) {
+      const name = masthead.querySelector<HTMLElement>(".masthead-inner")!;
+      const interrupts = ["wheel", "touchstart", "keydown", "pointerdown"];
+      const finish = () => {
+        html.classList.remove("opening", "opening-play");
+        interrupts.forEach((type) => window.removeEventListener(type, finish));
+      };
+      interrupts.forEach((type) => window.addEventListener(type, finish, { passive: true }));
+      name.addEventListener("transitionend", (e) => {
+        if (e.target === name && e.propertyName === "transform") finish();
+      });
+      setTimeout(finish, 2000);
+    }
+
+    // Fetch a photograph only once the reader is within a screen or so of it.
+    const plates = [...document.querySelectorAll<HTMLElement>(".plate")];
+    const near = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-near");
+            near.unobserve(entry.target);
+          }
+        }
+      },
+      { rootMargin: "150% 0px" },
+    );
+    plates.forEach((plate) => near.observe(plate));
+
+    const pull = document.querySelector<HTMLElement>(".pull")!;
+    const hinge = document.querySelector<HTMLElement>(".hinge")!;
+
+    // The rail: each entry at its share of the page's scroll, the pull between
+    // its top and Home. Placed again whenever the page's height changes.
+    const rail = document.querySelector<HTMLElement>(".rail")!;
+    const entries = [...rail.querySelectorAll<HTMLElement>(".rail-item")]
+      .map((li) => ({ li, link: li.querySelector("a")!, target: document.getElementById(li.dataset.target!)! }))
+      .filter((entry) => entry.target);
+    let maxScroll = 1;
+    const placeRail = () => {
+      maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      for (const entry of entries) {
+        const margin = parseFloat(getComputedStyle(entry.target).scrollMarginTop) || 0;
+        entry.li.style.setProperty("--at", String(clamp((docTop(entry.target) - margin) / maxScroll)));
+      }
+      rail.style.setProperty("--pull-from", String(clamp(docTop(pull) / maxScroll)));
+      rail.style.setProperty("--pull-to", String(clamp(docTop(landing) / maxScroll)));
+    };
+    const resized = new ResizeObserver(() => {
+      placeRail();
+      onScroll();
+    });
+    resized.observe(document.body);
+    placeRail();
+
+    const root = document.documentElement.classList;
+    const script = root.contains("motion") && !root.contains("sda");
+    const photo = masthead.querySelector<HTMLElement>(".masthead-photo")!;
+    const frame = masthead.querySelector<HTMLElement>(".masthead-frame")!;
+    const banner = masthead.querySelector<HTMLElement>(".banner")!;
+    const bannerFrame = masthead.querySelector<HTMLElement>(".banner-frame")!;
+    const images = masthead.querySelectorAll<HTMLElement>(".masthead-img");
+    const softs = masthead.querySelectorAll<HTMLElement>(".masthead-img--soft");
+    const inner = masthead.querySelector<HTMLElement>(".masthead-inner")!;
+    const header = landing.querySelector<HTMLElement>(":scope > header")!;
+    const mastheadCaption = masthead.querySelector<HTMLElement>(".masthead-caption")!;
+    const sheet = document.querySelector<HTMLElement>(".sheet")!;
+    const portrait = document.querySelector<HTMLElement>(".intro-photo")!;
+    const thumb = rail.querySelector<HTMLElement>(".rail-thumb")!;
+    const pullFill = rail.querySelector<HTMLElement>(".rail-pull-fill")!;
+    const cue = document.querySelector<HTMLElement>(".pull-cue")!;
+    const cueCard = cue.querySelector<HTMLElement>(".pull-cue-card")!;
+    const cueFill = cue.querySelector<HTMLElement>(".pull-cue-fill")!;
+
+    let queued = false;
+    let current: HTMLElement | undefined;
+    const update = () => {
+      queued = false;
+      const vh = window.innerHeight;
+      const l = landing.getBoundingClientRect();
+      const progress = clamp(window.scrollY / maxScroll);
+
+      // Where the reader is: at the landing, pulling, in the gallery or on the page.
+      const p = pull.getBoundingClientRect();
+      rail.dataset.state =
+        Math.abs(l.top) < 2 ? "landing" : l.top > 0 && p.top <= 0 && p.bottom > 0 ? "pull" : l.top > 0 ? "gallery" : "page";
+      // The rail's current entry: the last one the reader has reached.
+      const reached = entries.filter((entry) => parseFloat(entry.li.style.getPropertyValue("--at")) <= progress + 0.003);
+      const link = reached[reached.length - 1]?.link;
+      if (link !== current) {
+        current?.removeAttribute("aria-current");
+        link?.setAttribute("aria-current", "true");
+        current = link;
+      }
+      if (!script) return;
+
+      // The same keyframes as global.css.
+      thumb.style.setProperty("--progress", String(progress));
+      const pulled = 1 - exitOf(pull);
+      pullFill.style.setProperty("--pull", String(pulled));
+      cueFill.style.setProperty("--pull", String(pulled));
+      cue.style.opacity = String(l.top > 0 ? clamp(pulled / 0.1) : 0);
+      // Up: the hinge settles the photo and fades the name (1 where it begins, 0 at full screen).
+      const h = exitOf(hinge);
+      const stage = photo.clientHeight;
+      const raise = parseFloat(getComputedStyle(photo).getPropertyValue("--raise")) || 0;
+      const settle = -raise * (stage - masthead.offsetHeight) * h;
+      inner.style.opacity = header.style.opacity = portrait.style.opacity = String(clamp((h - 0.4) / 0.6));
+      header.style.visibility = h <= 0.4 ? "hidden" : "visible";
+      mastheadCaption.style.opacity = String(fall(h, 0, 0.35));
+      cueCard.style.opacity = String(clamp((h - 0.7) / 0.3));
+      // Down: the landing's exit enlarges, blurs and dissolves the photo, and softens the page's edge.
+      const exit = clamp(-l.top / l.height);
+      frame.style.translate = bannerFrame.style.translate = `0 ${settle}px`;
+      frame.style.opacity = String(fall(exit, 0.3, 1));
+      frame.style.visibility = exit >= 1 ? "hidden" : "visible";
+      images.forEach((img) => (img.style.scale = String(1 + 0.16 * exit)));
+      // The banner's picture glides up to the ridge (--banner-shift, in lvh).
+      const shift = (parseFloat(getComputedStyle(banner).getPropertyValue("--banner-shift")) / 100) * stage;
+      banner.querySelectorAll<HTMLElement>(".masthead-img").forEach((img) => (img.style.translate = `0 ${-shift * exit}px`));
+      softs.forEach((soft) => (soft.style.opacity = String(clamp(exit / 0.6))));
+      // The banner: from the landing down only, its foot fading only until it is the bar.
+      banner.style.visibility = l.top <= 1 ? "visible" : "hidden";
+      banner.style.setProperty("--banner-fade", `${28 * (1 - clamp((exit - 0.5) / 0.5))}px`);
+      sheet.style.setProperty("--soften", String(clamp(exit / 0.7)));
+      photo.style.setProperty("--tint", String(clamp(exit / 0.6)));
+
+      for (const plate of plates) {
+        const r = plate.getBoundingClientRect();
+        const plateExit = clamp(1 - r.bottom / vh);
+        const cover = clamp((vh - r.top) / (vh + r.height));
+        const layer = plate.querySelector<HTMLElement>(".plate-layer")!;
+        layer.style.opacity = String(fall(plateExit, 0.25, 0.75));
+        layer.style.visibility = plateExit >= 0.75 ? "hidden" : "visible";
+        layer.querySelector<HTMLElement>(".plate-img")!.style.scale = String(1 + 0.06 * cover);
+        layer.querySelector<HTMLElement>(".plate-caption")!.style.opacity = String(fall(plateExit, 0.15, 0.45));
+      }
+    };
+    function onScroll() {
+      if (!queued) {
+        queued = true;
+        requestAnimationFrame(update);
+      }
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    document.addEventListener(
+      "astro:before-swap",
+      () => {
+        window.removeEventListener("scroll", onScroll);
+        window.removeEventListener("resize", onScroll);
+        near.disconnect();
+        resized.disconnect();
+      },
+      { once: true },
+    );
+    update();
+  }
+  document.addEventListener("astro:page-load", setupHome);
+</script>
 
 <script is:inline>
   // One listener on the document, so it keeps working after client-side navigation.

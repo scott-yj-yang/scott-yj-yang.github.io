@@ -17,11 +17,18 @@ export const site = {
   shortName: "Scott Yang",
   description:
     "Virtual neuroscience: building virtual animals to study how the brain controls the body. PhD student in Neurosciences at UC San Diego.",
+  /** Who and where, as the footer gives it. */
+  affiliation: [
+    "PhD student, Neurosciences",
+    "University of California San Diego",
+    "Talmo Lab, Salk Institute for Biological Studies",
+  ],
   /** Shown as plain text, written out so scrapers do not harvest it. */
   email: "yuy004 [at] health [dot] ucsd [dot] edu",
   funding: "Research supported by NIH BRAIN U01 (1U01NS136507)",
   nav: [
     { label: "Research", href: "/research" },
+    { label: "Photography", href: "/#photography" },
     { label: "Side Projects", href: "/projects" },
     { label: "Writing", href: "/writing" },
     { label: "CV", href: "/cv" },

@@ -7,8 +7,11 @@ type Author = Paper["authors"][number];
 
 interface Props {
   paper: Paper;
-  /** Left column, normally the year. */
-  meta: string;
+  /**
+   * A left column, normally the year, for long lists grouped by year (Research,
+   * CV). Without it the row is compact and the year joins the venue (Home).
+   */
+  meta?: string;
   /** Same year as the row above: keep the column, hide the repeated year. */
   repeatMeta?: boolean;
 }
@@ -32,6 +35,7 @@ function visibleAuthors(authors: Author[]): (Author | null)[] {
 }
 
 const authors = visibleAuthors(paper.authors);
+const shortened = authors.length < paper.authors.length;
 
 const links = [
   paper.link && { label: "Paper", href: paper.link },
@@ -43,33 +47,36 @@ const links = [
   paper.demo && { label: "Live demo", href: paper.demo },
 ].filter((l): l is { label: string; href: string } => Boolean(l));
 ---
-<li class="grid gap-y-1 border-b border-rule py-5 last:border-b-0 sm:grid-cols-[4.5rem_1fr] sm:gap-x-6">
-  <div
-    class:list={[
-      "text-sm tabular-nums text-faint sm:pt-0.5",
-      repeatMeta && "hidden sm:invisible sm:block",
-    ]}
-  >
-    {meta}
-  </div>
+<!--
+  After the lab site's publication rows: the title, the authors (me in bold;
+  * for equal contribution), the venue in italics with the year and any note,
+  then the links.
+-->
+<li class:list={["pub", meta !== undefined && "pub--dated"]}>
+  {meta !== undefined && (
+    <div class:list={["pub-year meta", repeatMeta && "max-sm:hidden sm:invisible"]}>{meta}</div>
+  )}
   <div class="min-w-0">
-    <h3 class="font-medium leading-snug text-ink">{paper.title}</h3>
-    <p class="mt-1.5 text-sm leading-relaxed text-muted">
+    <h3 class="pub-title">{paper.title}</h3>
+    <p class="pub-authors">
       {authors.map((a, i) => (
         <>
           {i > 0 && ", "}
           {a === null ? (
             <span aria-label="and others">…</span>
           ) : a.isSelf ? (
-            <span class="font-medium text-ink">{a.name}{a.isCoFirst && "*"}</span>
+            <b>{a.name}{a.isCoFirst && "*"}</b>
           ) : (
             <span>{a.name}{a.isCoFirst && "*"}</span>
           )}
         </>
       ))}
+      {shortened && <span class="whitespace-nowrap"> ({paper.authors.length} authors)</span>}
     </p>
-    <p class="mt-1 text-sm text-muted">
-      {paper.venue}{paper.note && <> · {paper.note}</>}
+    <p class="pub-venue">
+      <i>{paper.venue}</i>
+      {meta === undefined && <span class="text-muted"> · {paper.year}</span>}
+      {paper.note && <span class="text-muted"> · {paper.note}</span>}
     </p>
     <LinkList links={links} class="mt-2" />
   </div>
